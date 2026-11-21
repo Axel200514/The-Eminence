@@ -9,6 +9,15 @@ import {
 
 const MAX_TAGS = 200;
 const CHUNK_SIZE = 60;
+const MAX_BASELINE_LOOKBACK_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function formatSqlDayEnd(date) {
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day} 23:59:59`;
+}
 
 export async function onRequest(context) {
     if (context.request.method === 'OPTIONS') {
@@ -74,11 +83,13 @@ export async function onRequest(context) {
             const daysToClosedWed = daysSinceWed === 0 ? 7 : daysSinceWed;
             const daysToPrevWed = daysToClosedWed + 7;
 
-            const startCutoff = new Date(clientTime.getTime() - (daysToPrevWed * 24 * 60 * 60 * 1000));
-            const endCutoff = new Date(clientTime.getTime() - (daysToClosedWed * 24 * 60 * 60 * 1000));
+            const startCutoff = new Date(clientTime.getTime() - (daysToPrevWed * DAY_MS));
+            const endCutoff = new Date(clientTime.getTime() - (daysToClosedWed * DAY_MS));
+            const startFloor = new Date(startCutoff.getTime() - (MAX_BASELINE_LOOKBACK_DAYS * DAY_MS));
 
-            const startStr = `${startCutoff.getUTCFullYear()}-${String(startCutoff.getUTCMonth() + 1).padStart(2, '0')}-${String(startCutoff.getUTCDate()).padStart(2, '0')} 23:59:59`;
-            const endStr = `${endCutoff.getUTCFullYear()}-${String(endCutoff.getUTCMonth() + 1).padStart(2, '0')}-${String(endCutoff.getUTCDate()).padStart(2, '0')} 23:59:59`;
+            const startFloorStr = formatSqlDayEnd(startFloor);
+            const startStr = formatSqlDayEnd(startCutoff);
+            const endStr = formatSqlDayEnd(endCutoff);
 
             for (const chunk of tagChunks) {
                 const placeholders = chunk.map(() => '?').join(',');
@@ -91,64 +102,81 @@ export async function onRequest(context) {
                     FROM (
                         SELECT p.player_tag,
                                COALESCE(
-                                   (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
+                                   (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
                                    (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? AND h.recorded_at <= ? ORDER BY h.recorded_at ASC LIMIT 1)
                                ) as old_trophies,
-                               (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1) as end_trophies,
+                               (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1) as end_trophies,
                                COALESCE(
-                                   (SELECT recorded_at FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
+                                   (SELECT recorded_at FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
                                    (SELECT recorded_at FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? AND h.recorded_at <= ? ORDER BY h.recorded_at ASC LIMIT 1)
                                ) as oldest_record
                         FROM (
-                            SELECT DISTINCT player_tag FROM player_history WHERE player_tag IN (${placeholders})
+                            SELECT DISTINCT player_tag
+                            FROM player_history
+                            WHERE player_tag IN (${placeholders}) AND recorded_at > ? AND recorded_at <= ?
                         ) p
                     )
                     WHERE old_trophies IS NOT NULL AND end_trophies IS NOT NULL
                 `;
 
                 const { results: rows } = await context.env.DB.prepare(query).bind(
+                    startFloorStr,
                     startStr,
                     startStr,
                     endStr,
+                    startStr,
                     endStr,
+                    startFloorStr,
                     startStr,
                     startStr,
                     endStr,
-                    ...chunk
+                    ...chunk,
+                    startFloorStr,
+                    endStr
                 ).all();
                 if (Array.isArray(rows)) results.push(...rows);
             }
         } else if (daysCheck.value === 7) {
             const daysToSubtract = daysSinceWed === 0 ? 7 : daysSinceWed;
-            const cutoffDate = new Date(clientTime.getTime() - (daysToSubtract * 24 * 60 * 60 * 1000));
-            const year = cutoffDate.getUTCFullYear();
-            const month = String(cutoffDate.getUTCMonth() + 1).padStart(2, '0');
-            const day = String(cutoffDate.getUTCDate()).padStart(2, '0');
-            const cutoffStr = `${year}-${month}-${day} 23:59:59`;
+            const cutoffDate = new Date(clientTime.getTime() - (daysToSubtract * DAY_MS));
+            const baselineFloor = new Date(cutoffDate.getTime() - (MAX_BASELINE_LOOKBACK_DAYS * DAY_MS));
+            const baselineFloorStr = formatSqlDayEnd(baselineFloor);
+            const cutoffStr = formatSqlDayEnd(cutoffDate);
 
             for (const chunk of tagChunks) {
                 const placeholders = chunk.map(() => '?').join(',');
                 const query = `
                     SELECT player_tag,
-                           COALESCE(
-                               (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
-                               (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? ORDER BY h.recorded_at ASC LIMIT 1)
-                           ) as old_trophies,
-                           COALESCE(
-                               (SELECT recorded_at FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
-                               (SELECT recorded_at FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? ORDER BY h.recorded_at ASC LIMIT 1)
-                           ) as oldest_record
+                           old_trophies,
+                           oldest_record
                     FROM (
-                        SELECT DISTINCT player_tag FROM player_history WHERE player_tag IN (${placeholders})
-                    ) p
+                        SELECT p.player_tag,
+                               COALESCE(
+                                   (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
+                                   (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? ORDER BY h.recorded_at ASC LIMIT 1)
+                               ) as old_trophies,
+                               COALESCE(
+                                   (SELECT recorded_at FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
+                                   (SELECT recorded_at FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? ORDER BY h.recorded_at ASC LIMIT 1)
+                               ) as oldest_record
+                        FROM (
+                            SELECT DISTINCT player_tag
+                            FROM player_history
+                            WHERE player_tag IN (${placeholders}) AND recorded_at > ?
+                        ) p
+                    )
+                    WHERE old_trophies IS NOT NULL
                 `;
 
                 const { results: rows } = await context.env.DB.prepare(query).bind(
+                    baselineFloorStr,
                     cutoffStr,
                     cutoffStr,
+                    baselineFloorStr,
                     cutoffStr,
                     cutoffStr,
-                    ...chunk
+                    ...chunk,
+                    baselineFloorStr
                 ).all();
                 if (Array.isArray(rows)) results.push(...rows);
             }
