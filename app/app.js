@@ -1,7 +1,7 @@
 import { APP_CONFIG, resolveClanKey } from './app.config.js?v=2.1.0';
 import { ClanService } from '../modules/core/services/clan.service.js?v=2.1.0';
 import { PlayerService } from '../modules/core/services/player.service.js?v=2.1.0';
-import { HistoryService } from '../modules/core/services/history.service.js?v=2.1.0';
+import { HistoryService } from '../modules/core/services/history.service.js?v=2.1.1';
 import { ChartManager } from '../modules/shared/utils/chart.js?v=2.1.0';
 import {
     escapeCsvCell,

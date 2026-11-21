@@ -63,71 +63,30 @@ export class HistoryService {
     }
 
     static async getPodium(tags, days = 7, period = 'current', clanTag = null) {
-        const cleanTags = [...new Set(tags.map((t) => String(t).trim().replace(/^#/, '')).filter(Boolean))];
+        const cleanTags = [...new Set(tags.map((t) => String(t).trim().replace(/^#/, '').toUpperCase()).filter(Boolean))];
         if (cleanTags.length === 0) return [];
 
         const tzOffset = new Date().getTimezoneOffset();
-        const now = new Date();
-        const clientTime = new Date(now.getTime() - (tzOffset * 60 * 1000));
-        const clientDay = clientTime.getUTCDay();
-        const daysSinceWed = (clientDay - 3 + 7) % 7;
-        const daysToClosedWed = daysSinceWed === 0 ? 7 : daysSinceWed;
-        const daysToPrevWed = daysToClosedWed + 7;
-
-        let targetStartStr;
-        let targetEndStr;
-
-        if (period === 'previous') {
-            const startCutoff = new Date(clientTime.getTime() - (daysToPrevWed * 24 * 60 * 60 * 1000));
-            const endCutoff = new Date(clientTime.getTime() - (daysToClosedWed * 24 * 60 * 60 * 1000));
-            targetStartStr = startCutoff.toISOString().split('T')[0];
-            targetEndStr = endCutoff.toISOString().split('T')[0];
-        } else {
-            const startCutoff = new Date(clientTime.getTime() - (daysToClosedWed * 24 * 60 * 60 * 1000));
-            targetStartStr = startCutoff.toISOString().split('T')[0];
-            targetEndStr = clientTime.toISOString().split('T')[0];
+        const chunks = [];
+        for (let i = 0; i < cleanTags.length; i += 60) {
+            chunks.push(cleanTags.slice(i, i + 60));
         }
 
-        try {
-            const availableDates = await this.getAvailableDates(clanTag);
-            let actualStartStr = targetStartStr;
-            let actualEndStr = targetEndStr;
+        const promises = chunks.map((chunk) => {
+            const url = buildApiUrl(
+                `${APP_CONFIG.API_ENDPOINTS.PODIUM}?tags=${encodeURIComponent(chunk.join(','))}&days=${encodeURIComponent(days)}&period=${encodeURIComponent(period)}&tzOffset=${encodeURIComponent(tzOffset)}`
+            );
+            return HttpService.get(url);
+        });
 
-            if (availableDates && availableDates.length > 0) {
-                const datesBeforeStart = availableDates.filter((d) => d <= targetStartStr);
-                if (datesBeforeStart.length > 0) {
-                    actualStartStr = datesBeforeStart[datesBeforeStart.length - 1];
-                }
-                const datesBeforeEnd = availableDates.filter((d) => d <= targetEndStr);
-                if (datesBeforeEnd.length > 0) {
-                    actualEndStr = datesBeforeEnd[datesBeforeEnd.length - 1];
-                }
-            }
-
-            const reportResults = await this.getReport(actualStartStr, actualEndStr, cleanTags);
-
-            if (reportResults && reportResults.length > 0) {
-                return reportResults.map((r) => {
-                    const pTag = (r.player_tag || '').startsWith('#') ? r.player_tag : `#${r.player_tag || ''}`;
-                    return {
-                        player_tag: pTag,
-                        old_trophies: r.start_trophies,
-                        end_trophies: r.end_trophies,
-                        gain: (r.end_trophies || 0) - (r.start_trophies || 0),
-                        oldest_record: actualStartStr
-                    };
-                });
-            }
-        } catch (e) {
-            console.error(`Error calculando podio (${period}) vía getReport:`, e);
-        }
-
-        try {
-            const url = buildApiUrl(`${APP_CONFIG.API_ENDPOINTS.PODIUM}?tags=${encodeURIComponent(cleanTags.join(','))}&days=${encodeURIComponent(days)}&period=${encodeURIComponent(period)}&tzOffset=${encodeURIComponent(tzOffset)}`);
-            return await HttpService.get(url);
-        } catch (err) {
-            console.error(`Error en fallback getPodium (${period}):`, err);
-            return [];
-        }
+        const rows = (await Promise.all(promises)).flat();
+        return rows.map((row) => {
+            const rawTag = String(row?.player_tag || '').trim();
+            const normalizedTag = rawTag.startsWith('#') ? rawTag : `#${rawTag}`;
+            return {
+                ...row,
+                player_tag: normalizedTag
+            };
+        });
     }
 }

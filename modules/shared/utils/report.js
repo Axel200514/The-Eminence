@@ -1,5 +1,5 @@
 import { ClanService } from '../../core/services/clan.service.js?v=2.1.0';
-import { HistoryService } from '../../core/services/history.service.js?v=2.1.0';
+import { HistoryService } from '../../core/services/history.service.js?v=2.1.1';
 import { getLocalDateString } from './formatters.js?v=2.1.0';
 import { ensureHtml2Canvas, ensureJsPdf } from './script-loader.js?v=2.1.0';
 

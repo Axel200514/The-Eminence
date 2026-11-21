@@ -8,7 +8,7 @@ import {
 } from '../modules/core/edge/edge-utils.js';
 
 const MAX_TAGS = 200;
-const CHUNK_SIZE = 80;
+const CHUNK_SIZE = 60;
 
 export async function onRequest(context) {
     if (context.request.method === 'OPTIONS') {
@@ -77,30 +77,45 @@ export async function onRequest(context) {
             const startCutoff = new Date(clientTime.getTime() - (daysToPrevWed * 24 * 60 * 60 * 1000));
             const endCutoff = new Date(clientTime.getTime() - (daysToClosedWed * 24 * 60 * 60 * 1000));
 
-            const startStr = `${startCutoff.getUTCFullYear()}-${String(startCutoff.getUTCMonth() + 1).padStart(2, '0')}-${String(startCutoff.getUTCDate()).padStart(2, '0')}`;
+            const startStr = `${startCutoff.getUTCFullYear()}-${String(startCutoff.getUTCMonth() + 1).padStart(2, '0')}-${String(startCutoff.getUTCDate()).padStart(2, '0')} 23:59:59`;
             const endStr = `${endCutoff.getUTCFullYear()}-${String(endCutoff.getUTCMonth() + 1).padStart(2, '0')}-${String(endCutoff.getUTCDate()).padStart(2, '0')} 23:59:59`;
 
             for (const chunk of tagChunks) {
                 const placeholders = chunk.map(() => '?').join(',');
                 const query = `
                     SELECT player_tag,
-                           start_trophies as old_trophies,
+                           old_trophies,
                            end_trophies,
-                           (end_trophies - start_trophies) as gain,
-                           start_time as oldest_record
+                           (end_trophies - old_trophies) as gain,
+                           oldest_record
                     FROM (
-                        SELECT player_tag,
-                               FIRST_VALUE(trophies) OVER (PARTITION BY player_tag ORDER BY recorded_at ASC) as start_trophies,
-                               FIRST_VALUE(trophies) OVER (PARTITION BY player_tag ORDER BY recorded_at DESC) as end_trophies,
-                               FIRST_VALUE(recorded_at) OVER (PARTITION BY player_tag ORDER BY recorded_at ASC) as start_time,
-                               ROW_NUMBER() OVER (PARTITION BY player_tag ORDER BY recorded_at DESC) as rn
-                        FROM player_history
-                        WHERE player_tag IN (${placeholders}) AND recorded_at >= ? AND recorded_at <= ?
+                        SELECT p.player_tag,
+                               COALESCE(
+                                   (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
+                                   (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? AND h.recorded_at <= ? ORDER BY h.recorded_at ASC LIMIT 1)
+                               ) as old_trophies,
+                               (SELECT trophies FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1) as end_trophies,
+                               COALESCE(
+                                   (SELECT recorded_at FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at <= ? ORDER BY h.recorded_at DESC LIMIT 1),
+                                   (SELECT recorded_at FROM player_history h WHERE h.player_tag = p.player_tag AND h.recorded_at > ? AND h.recorded_at <= ? ORDER BY h.recorded_at ASC LIMIT 1)
+                               ) as oldest_record
+                        FROM (
+                            SELECT DISTINCT player_tag FROM player_history WHERE player_tag IN (${placeholders})
+                        ) p
                     )
-                    WHERE rn = 1
+                    WHERE old_trophies IS NOT NULL AND end_trophies IS NOT NULL
                 `;
 
-                const { results: rows } = await context.env.DB.prepare(query).bind(...chunk, startStr, endStr).all();
+                const { results: rows } = await context.env.DB.prepare(query).bind(
+                    startStr,
+                    startStr,
+                    endStr,
+                    endStr,
+                    startStr,
+                    startStr,
+                    endStr,
+                    ...chunk
+                ).all();
                 if (Array.isArray(rows)) results.push(...rows);
             }
         } else if (daysCheck.value === 7) {
