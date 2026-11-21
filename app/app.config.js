@@ -65,9 +65,11 @@ export function resolveClanKey(search = '', hash = '') {
     return 'clan1';
 }
 
+const LOCAL_HOST_PATTERN = /^(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|[a-z0-9-]+\.local)$/i;
+
 export function resolveApiBase(loc = (typeof window !== 'undefined' ? window.location : null)) {
     if (!loc) return '';
-    const isLocalHost = loc.hostname === '127.0.0.1' || loc.hostname === 'localhost';
+    const isLocalHost = LOCAL_HOST_PATTERN.test(loc.hostname || '');
     if (isLocalHost && APP_CONFIG.LIVE_SERVER_PORTS.includes(String(loc.port))) {
         return APP_CONFIG.PRODUCTION_ORIGIN;
     }

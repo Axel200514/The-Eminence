@@ -2,7 +2,7 @@ const ALLOWED_DAYS = new Set([7, 30, 9999]);
 const ALLOWED_ORIGINS = [
     'https://the-eminence.pages.dev',
     /^https:\/\/[a-z0-9-]+\.the-eminence\.pages\.dev$/i,
-    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i
+    /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|[a-z0-9-]+\.local)(:\d+)?$/i
 ];
 
 export function isOriginAllowed(origin) {
