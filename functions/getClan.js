@@ -7,6 +7,7 @@ import {
 } from '../modules/core/edge/edge-utils.js';
 
 const SNAPSHOT_DEDUP_MODIFIER = '-2 hours';
+const DEFAULT_CLAN_TAG = 'UPYY88GY';
 
 export async function onRequest(context) {
     if (context.request.method === 'OPTIONS') {
@@ -17,7 +18,7 @@ export async function onRequest(context) {
     if (originError) return originError;
 
     const url = new URL(context.request.url);
-    const rawTag = url.searchParams.get('tag') || '80L9UYGQG';
+    const rawTag = url.searchParams.get('tag') || DEFAULT_CLAN_TAG;
     const cleanTag = normalizeTag(rawTag, { withHash: false });
     if (!cleanTag) {
         return jsonResponse({ error: 'Tag de clan inválido' }, { status: 400, request: context.request });

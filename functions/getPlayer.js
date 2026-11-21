@@ -72,16 +72,12 @@ export async function onRequest(context) {
         if (context.env.DB && data && data.tag) {
             context.waitUntil((async () => {
                 try {
-                    const recent = await context.env.DB.prepare(
-                        `SELECT 1 FROM player_history WHERE player_tag = ? AND recorded_at >= datetime('now', ?) LIMIT 1`
-                    ).bind(data.tag, SNAPSHOT_DEDUP_MODIFIER).first();
-
-                    if (recent) {
-                        return;
-                    }
-
                     await context.env.DB.prepare(
-                        `INSERT INTO player_history (player_tag, player_name, trophies, highest_trophies, victories_3v3, victories_solo, victories_duo) VALUES (?, ?, ?, ?, ?, ?, ?)`
+                        `INSERT INTO player_history (player_tag, player_name, trophies, highest_trophies, victories_3v3, victories_solo, victories_duo)
+                         SELECT ?, ?, ?, ?, ?, ?, ?
+                         WHERE NOT EXISTS (
+                             SELECT 1 FROM player_history WHERE player_tag = ? AND recorded_at >= datetime('now', ?)
+                         )`
                     ).bind(
                         data.tag,
                         data.name,
@@ -89,7 +85,9 @@ export async function onRequest(context) {
                         data.highestTrophies || null,
                         data['3vs3Victories'] || 0,
                         data.soloVictories || 0,
-                        data.duoVictories || 0
+                        data.duoVictories || 0,
+                        data.tag,
+                        SNAPSHOT_DEDUP_MODIFIER
                     ).run();
                 } catch (e) {
                     console.error('D1 Error:', e);
