@@ -1,10 +1,10 @@
-import { ClanService } from '../../core/services/clan.service.js?v=2.1.0';
-import { HistoryService } from '../../core/services/history.service.js?v=2.1.1';
-import { getLocalDateString } from './formatters.js?v=2.1.0';
-import { ensureHtml2Canvas, ensureJsPdf } from './script-loader.js?v=2.1.0';
+import { ClanService } from '../../core/services/clan.service.js?v=2.2.0';
+import { HistoryService } from '../../core/services/history.service.js?v=2.2.0';
+import { getLocalDateString } from './formatters.js?v=2.2.0';
+import { ensureHtml2Canvas, ensureJsPdf } from './script-loader.js?v=2.2.0';
 
 export class ReportManager {
-    constructor(getClanDataFn = null, clanTag = '80L9UYGQG', clanName = 'The Eminence') {
+    constructor(getClanDataFn = null, clanTag = 'UPYY88GY', clanName = 'TeamRoyale') {
         this.getClanDataFn = getClanDataFn;
         this.clanTag = clanTag;
         this.clanName = clanName;
@@ -13,7 +13,7 @@ export class ReportManager {
         this.setupUI();
     }
 
-    setClan(clanTag, clanName = 'The Eminence') {
+    setClan(clanTag, clanName = 'TeamRoyale') {
         const normalizedNew = String(clanTag || '').replace(/^#/, '').toUpperCase();
         const normalizedOld = String(this.clanTag || '').replace(/^#/, '').toUpperCase();
         this.clanTag = clanTag;

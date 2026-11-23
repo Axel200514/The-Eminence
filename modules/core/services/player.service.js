@@ -1,5 +1,5 @@
-import { HttpService } from './http.service.js?v=2.1.0';
-import { APP_CONFIG, buildApiUrl } from '../../../app/app.config.js?v=2.1.0';
+import { HttpService } from './http.service.js?v=2.2.0';
+import { APP_CONFIG, buildApiUrl } from '../../../app/app.config.js?v=2.2.0';
 
 export class PlayerService {
     static async getPlayerData(tag, options = {}) {
