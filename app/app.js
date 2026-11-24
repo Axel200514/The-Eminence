@@ -1,8 +1,8 @@
-import { APP_CONFIG, resolveClanKey } from './app.config.js?v=2.1.0';
-import { ClanService } from '../modules/core/services/clan.service.js?v=2.1.0';
-import { PlayerService } from '../modules/core/services/player.service.js?v=2.1.0';
-import { HistoryService } from '../modules/core/services/history.service.js?v=2.1.1';
-import { ChartManager } from '../modules/shared/utils/chart.js?v=2.1.0';
+import { APP_CONFIG, resolveClanKey } from './app.config.js?v=2.2.0';
+import { ClanService } from '../modules/core/services/clan.service.js?v=2.2.0';
+import { PlayerService } from '../modules/core/services/player.service.js?v=2.2.0';
+import { HistoryService } from '../modules/core/services/history.service.js?v=2.2.0';
+import { ChartManager } from '../modules/shared/utils/chart.js?v=2.2.0';
 import {
     escapeCsvCell,
     formatNumber,
@@ -15,9 +15,11 @@ import {
     getRoleBadgeClass,
     initDynamicYear,
     parseUtcDate
-} from '../modules/shared/utils/formatters.js?v=2.1.0';
-import { ReportManager } from '../modules/shared/utils/report.js?v=2.1.0';
-import { ensureHtml2Canvas } from '../modules/shared/utils/script-loader.js?v=2.1.0';
+} from '../modules/shared/utils/formatters.js?v=2.2.0';
+import { ReportManager } from '../modules/shared/utils/report.js?v=2.2.0';
+import { ensureHtml2Canvas } from '../modules/shared/utils/script-loader.js?v=2.2.0';
+
+const CLAN_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 
 function attachButtonBehavior(el, handler) {
     if (!el) return;
@@ -36,8 +38,13 @@ export class ClanTrackerApp {
     constructor({ clanKey = null } = {}) {
         this.activeClanKey = clanKey || resolveClanKey(window.location.search, window.location.hash);
         this.clanData = null;
+        this.clanCache = new Map();
+        this.clanPendingPromises = new Map();
+        this.featuredPlayerData = null;
+        this.backgroundSyncStarted = false;
         this.hasShownWinners = false;
         this.podiumCache = {};
+        this.activeClanRequestId = 0;
         this.activePlayerRequestId = 0;
         this.playerAbortController = null;
         this.clanChartAbortController = null;
@@ -61,6 +68,8 @@ export class ClanTrackerApp {
             membersList: document.getElementById('members-list'),
             searchInput: document.getElementById('search-input'),
             sortSelect: document.getElementById('sort-select'),
+            clanSwitcher: document.querySelector('.floating-clan-switcher'),
+            clanSwitcherMenu: document.getElementById('clan-switcher-menu'),
             switchClanBtn: document.getElementById('btn-switch-clan'),
 
             memberTemplate: document.getElementById('member-template')
@@ -71,12 +80,12 @@ export class ClanTrackerApp {
         this.init();
     }
 
-    getActiveClanConfig() {
-        return APP_CONFIG.CLANS[this.activeClanKey] || APP_CONFIG.CLANS.clan1;
+    getClansList() {
+        return Object.values(APP_CONFIG.CLANS);
     }
 
-    getOtherClanConfig() {
-        return this.activeClanKey === 'clan1' ? APP_CONFIG.CLANS.clan2 : APP_CONFIG.CLANS.clan1;
+    getActiveClanConfig() {
+        return APP_CONFIG.CLANS[this.activeClanKey] || APP_CONFIG.CLANS.clan1;
     }
 
     init() {
@@ -91,30 +100,79 @@ export class ClanTrackerApp {
         this.loadClan();
     }
 
+    renderClanSwitcherMenu() {
+        const menu = this.dom.clanSwitcherMenu;
+        const optionTemplate = document.getElementById('clan-switcher-option-template');
+        if (!menu || !optionTemplate) return;
+
+        const frag = document.createDocumentFragment();
+        this.getClansList().forEach((clan) => {
+            const clone = optionTemplate.content.cloneNode(true);
+            const btn = clone.querySelector('.clan-switcher-option');
+            const isActive = clan.key === this.activeClanKey;
+            if (isActive) {
+                btn.classList.add('active');
+                btn.setAttribute('aria-current', 'true');
+            }
+
+            clone.querySelector('.clan-switcher-option-name').textContent = clan.name;
+            clone.querySelector('.clan-switcher-option-tag').textContent = `#${clan.tag}`;
+
+            btn.addEventListener('click', () => {
+                this.toggleClanSwitcher(false);
+                this.switchClan(clan.key);
+            });
+
+            frag.appendChild(clone);
+        });
+
+        menu.replaceChildren(frag);
+    }
+
+    toggleClanSwitcher(forceState = null) {
+        const menu = this.dom.clanSwitcherMenu;
+        const btn = this.dom.switchClanBtn;
+        const wrapper = this.dom.clanSwitcher;
+        if (!menu || !btn) return;
+
+        const isCurrentlyOpen = !menu.classList.contains('hidden');
+        const nextOpen = forceState !== null ? Boolean(forceState) : !isCurrentlyOpen;
+
+        menu.classList.toggle('hidden', !nextOpen);
+        btn.setAttribute('aria-expanded', String(nextOpen));
+        if (wrapper) {
+            wrapper.classList.toggle('open', nextOpen);
+        }
+    }
+
     updateClanMetadataUI() {
         const clan = this.getActiveClanConfig();
-        const other = this.getOtherClanConfig();
 
-        document.title = `${clan.name} | Brawl Stars Clan`;
+        document.title = `${clan.name} | ${APP_CONFIG.APP_NAME}`;
         const metaDesc = document.querySelector('meta[name="description"]');
         if (metaDesc) metaDesc.setAttribute('content', clan.description);
 
         if (this.dom.switchClanBtn) {
             const fullText = this.dom.switchClanBtn.querySelector('.switch-clan-full');
             const shortText = this.dom.switchClanBtn.querySelector('.switch-clan-short');
-            if (fullText) fullText.textContent = `Ir al ${other.shortLabel}`;
-            if (shortText) shortText.textContent = other.shortLabel;
-            this.dom.switchClanBtn.setAttribute('aria-label', `Cambiar a ${other.name}`);
+            if (fullText) fullText.textContent = clan.name;
+            if (shortText) shortText.textContent = clan.shortLabel;
+            this.dom.switchClanBtn.setAttribute('aria-label', `Cambiar de clan (actual: ${clan.name})`);
         }
+
+        this.renderClanSwitcherMenu();
     }
 
     async switchClan(nextClanKey, { updateHistory = true } = {}) {
         if (!APP_CONFIG.CLANS[nextClanKey] || nextClanKey === this.activeClanKey) return;
         this.activeClanKey = nextClanKey;
+        this.toggleClanSwitcher(false);
 
         const clan = this.getActiveClanConfig();
         if (updateHistory && window.history && window.history.pushState) {
-            const nextUrl = nextClanKey === 'clan2' ? '?clan=2' : window.location.pathname;
+            const nextUrl = nextClanKey === APP_CONFIG.DEFAULT_CLAN_KEY
+                ? window.location.pathname
+                : `?clan=${clan.queryValue}`;
             window.history.pushState({ clanKey: nextClanKey }, '', nextUrl);
         }
 
@@ -139,11 +197,18 @@ export class ClanTrackerApp {
         }
 
         if (this.dom.switchClanBtn) {
-            this.dom.switchClanBtn.addEventListener('click', () => {
-                const other = this.getOtherClanConfig();
-                this.switchClan(other.key);
+            this.dom.switchClanBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.toggleClanSwitcher();
             });
         }
+
+        document.addEventListener('click', (e) => {
+            if (!this.dom.clanSwitcherMenu || this.dom.clanSwitcherMenu.classList.contains('hidden')) return;
+            if (this.dom.clanSwitcher && !this.dom.clanSwitcher.contains(e.target)) {
+                this.toggleClanSwitcher(false);
+            }
+        });
 
         window.addEventListener('popstate', () => {
             const key = resolveClanKey(window.location.search, window.location.hash);
@@ -202,6 +267,10 @@ export class ClanTrackerApp {
 
         window.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
+            if (this.dom.clanSwitcherMenu && !this.dom.clanSwitcherMenu.classList.contains('hidden')) {
+                this.toggleClanSwitcher(false);
+                return;
+            }
             if (playerModal && !playerModal.classList.contains('hidden')) {
                 closePlayerModal();
                 return;
@@ -263,6 +332,11 @@ export class ClanTrackerApp {
 
         const tabButtons = document.querySelectorAll('#podium-tabs button');
         tabButtons.forEach((button) => {
+            const scopeClan = APP_CONFIG.CLANS[button.dataset.scope];
+            if (scopeClan) {
+                const labelEl = button.querySelector('span');
+                if (labelEl) labelEl.textContent = scopeClan.shortLabel;
+            }
             button.onclick = () => {
                 tabButtons.forEach((b) => b.classList.remove('active'));
                 button.classList.add('active');
@@ -385,30 +459,22 @@ export class ClanTrackerApp {
 
         this.podiumLoadingPromise = (async () => {
             try {
-                const clan1Cfg = APP_CONFIG.CLANS.clan1;
-                const clan2Cfg = APP_CONFIG.CLANS.clan2;
+                const clansList = this.getClansList();
+                const clanPayloads = await Promise.all(
+                    clansList.map((cfg) =>
+                        this.fetchClanWithCache(cfg)
+                            .then((data) => ({ cfg, data }))
+                            .catch(() => ({ cfg, data: null }))
+                    )
+                );
 
-                const clan1Promise = (this.activeClanKey === 'clan1' && this.clanData)
-                    ? Promise.resolve(this.clanData)
-                    : ClanService.getClanData(clan1Cfg.tag).catch(() => null);
-                const clan2Promise = (this.activeClanKey === 'clan2' && this.clanData)
-                    ? Promise.resolve(this.clanData)
-                    : ClanService.getClanData(clan2Cfg.tag).catch(() => null);
-
-                const [clan1Data, clan2Data] = await Promise.all([clan1Promise, clan2Promise]);
-
-                const clan1Members = (clan1Data?.members || []).map((m) => ({
-                    ...m,
-                    clanName: clan1Data?.name || clan1Cfg.name,
-                    clanScope: 'clan1'
-                }));
-                const clan2Members = (clan2Data?.members || []).map((m) => ({
-                    ...m,
-                    clanName: clan2Data?.name || clan2Cfg.name,
-                    clanScope: 'clan2'
-                }));
-
-                const allMembers = [...clan1Members, ...clan2Members];
+                const allMembers = clanPayloads.flatMap(({ cfg, data }) =>
+                    (data?.members || []).map((m) => ({
+                        ...m,
+                        clanName: data?.name || cfg.name,
+                        clanScope: cfg.key
+                    }))
+                );
                 const allTags = allMembers.map((m) => m.tag);
 
                 if (allTags.length === 0) {
@@ -519,14 +585,19 @@ export class ClanTrackerApp {
         let filtered = [...this.podiumMembersData];
         const isPrev = this.currentPodiumPeriod === 'previous';
         const day = Math.max(1, Math.min(7, this.cycleDay || 1));
-        if (scope === 'clan1') {
-            filtered = filtered.filter((m) => m.clanScope === 'clan1');
-            if (titleEl) titleEl.textContent = isPrev ? '🏆 SALÓN DE LA FAMA (CLAN 1 - SEMANA PASADA)' : `🥇 LÍDERES ACTUALES (CLAN 1 - DÍA ${day}/7)`;
-        } else if (scope === 'clan2') {
-            filtered = filtered.filter((m) => m.clanScope === 'clan2');
-            if (titleEl) titleEl.textContent = isPrev ? '🏆 SALÓN DE LA FAMA (CLAN 2 - SEMANA PASADA)' : `🥇 LÍDERES ACTUALES (CLAN 2 - DÍA ${day}/7)`;
+        const clanCfg = APP_CONFIG.CLANS[scope];
+        if (clanCfg) {
+            filtered = filtered.filter((m) => m.clanScope === scope);
+            if (titleEl) {
+                const label = clanCfg.name.toUpperCase();
+                titleEl.textContent = isPrev
+                    ? `🏆 SALÓN DE LA FAMA (${label} - SEMANA PASADA)`
+                    : `🥇 LÍDERES ACTUALES (${label} - DÍA ${day}/7)`;
+            }
         } else if (titleEl) {
-            titleEl.textContent = isPrev ? '🏆 SALÓN DE LA FAMA (SEMANA PASADA)' : `🥇 LÍDERES ACTUALES (GENERAL - DÍA ${day}/7)`;
+            titleEl.textContent = isPrev
+                ? '🏆 SALÓN DE LA FAMA (SEMANA PASADA)'
+                : `🥇 LÍDERES ACTUALES (GENERAL - DÍA ${day}/7)`;
         }
 
         const fantasmonesSub = document.querySelector('.fantasmones-header .text-muted');
@@ -625,25 +696,53 @@ export class ClanTrackerApp {
 
         const getWinner = (scope) => {
             let list = [...this.podiumMembersData];
-            if (scope === 'clan1' || scope === 'clan2') {
+            if (scope && scope !== 'general') {
                 list = list.filter((m) => m.clanScope === scope);
             }
             return list.sort((a, b) => b.gain - a.gain)[0];
         };
 
-        const setupRow = (prefix, player) => {
-            if (!player) return;
+        const listContainer = clone.querySelector('#winners-list-container');
+        const rowTemplate = document.getElementById('winner-row-template');
+        const listFrag = document.createDocumentFragment();
+
+        const appendWinnerRow = ({ label, player, isGlobal = false }) => {
+            if (!listContainer || !rowTemplate || !player) return;
+            const rowClone = rowTemplate.content.cloneNode(true);
+            const rowEl = rowClone.querySelector('.winner-row');
+            const avatarEl = rowClone.querySelector('.winner-row-avatar');
+            const labelEl = rowClone.querySelector('.winner-label');
+            const nameEl = rowClone.querySelector('.winner-row-name');
+            const gainEl = rowClone.querySelector('.winner-gain');
+
+            rowEl.classList.add(isGlobal ? 'winner-gold' : 'winner-silver');
+            avatarEl.classList.add(isGlobal ? 'winner-avatar' : 'winner-avatar-sm');
+            avatarEl.width = isGlobal ? 64 : 54;
+            avatarEl.height = isGlobal ? 64 : 54;
+            avatarEl.src = getProfileIconUrl(player.icon?.id);
+            avatarEl.onerror = () => { avatarEl.src = getProfileIconUrl('28000000'); };
+
+            labelEl.classList.add(isGlobal ? 'text-gold' : 'text-secondary');
+            labelEl.textContent = label;
+            nameEl.textContent = player.name;
+
             const gainSign = player.gain > 0 ? '+' : '';
-            clone.querySelector(`.w-${prefix}-name`).textContent = player.name;
-            clone.querySelector(`.w-${prefix}-gain`).textContent = `${gainSign}${formatNumber(player.gain)} Copas`;
-            const av = clone.querySelector(`.w-${prefix}-avatar`);
-            av.src = getProfileIconUrl(player.icon?.id);
-            av.onerror = () => { av.src = getProfileIconUrl('28000000'); };
+            gainEl.textContent = `${gainSign}${formatNumber(player.gain)} Copas`;
+
+            listFrag.appendChild(rowClone);
         };
 
-        setupRow('gen', getWinner('general'));
-        setupRow('c1', getWinner('clan1'));
-        setupRow('c2', getWinner('clan2'));
+        appendWinnerRow({ label: 'GLOBAL', player: getWinner('general'), isGlobal: true });
+        this.getClansList().forEach((clan) => {
+            appendWinnerRow({
+                label: clan.name.toUpperCase(),
+                player: getWinner(clan.key),
+                isGlobal: false
+            });
+        });
+        if (listContainer) {
+            listContainer.appendChild(listFrag);
+        }
 
         const confettiContainer = clone.querySelector('.confetti-container');
         const confettiTemplate = document.getElementById('confetti-template');
@@ -679,17 +778,99 @@ export class ClanTrackerApp {
         }
     }
 
+    async fetchClanWithCache(clanCfg) {
+        const cached = this.clanCache.get(clanCfg.key);
+        if (cached && (Date.now() - cached.fetchedAt) < CLAN_CACHE_TTL_MS) {
+            return cached.data;
+        }
+
+        if (this.clanPendingPromises.has(clanCfg.key)) {
+            return await this.clanPendingPromises.get(clanCfg.key);
+        }
+
+        const promise = ClanService.getClanData(clanCfg.tag)
+            .then((data) => {
+                this.clanCache.set(clanCfg.key, { data, fetchedAt: Date.now() });
+                return data;
+            })
+            .finally(() => {
+                this.clanPendingPromises.delete(clanCfg.key);
+            });
+
+        this.clanPendingPromises.set(clanCfg.key, promise);
+        return await promise;
+    }
+
+    scheduleBackgroundSync() {
+        if (this.backgroundSyncStarted) return;
+        this.backgroundSyncStarted = true;
+
+        const runSync = () => {
+            this.syncMonitoredEntitiesInBackground();
+        };
+
+        if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(runSync, { timeout: 2500 });
+        } else {
+            setTimeout(runSync, 900);
+        }
+    }
+
+    async syncMonitoredEntitiesInBackground() {
+        const otherClans = this.getClansList().filter((cfg) => cfg.key !== this.activeClanKey);
+        const featuredTag = APP_CONFIG.ORBIT_FEATURED_PLAYER?.tag;
+
+        const tasks = otherClans.map((cfg) =>
+            this.fetchClanWithCache(cfg).catch(() => null)
+        );
+
+        if (featuredTag) {
+            tasks.push(
+                PlayerService.getPlayerData(featuredTag)
+                    .then((playerData) => {
+                        if (!playerData) return;
+                        this.featuredPlayerData = playerData;
+                        this.updateFeaturedOrbitSatellite(playerData);
+                    })
+                    .catch(() => null)
+            );
+        }
+
+        await Promise.allSettled(tasks);
+    }
+
+    updateFeaturedOrbitSatellite(playerData) {
+        if (!playerData) return;
+        const sat = document.querySelector('#orbit-system-container [data-featured-orbit="true"]');
+        if (!sat) return;
+
+        const img = sat.querySelector('img');
+        const srOnly = sat.querySelector('.sr-only');
+        if (img && playerData.icon?.id) {
+            img.src = getProfileIconUrl(playerData.icon.id);
+        }
+        if (srOnly && playerData.name) {
+            srOnly.textContent = `Yo (${playerData.name})`;
+        }
+    }
+
     async loadClan() {
         const clanCfg = this.getActiveClanConfig();
+        this.activeClanRequestId++;
+        const requestId = this.activeClanRequestId;
         this.showState('loading');
         try {
-            this.clanData = await ClanService.getClanData(clanCfg.tag);
+            const data = await this.fetchClanWithCache(clanCfg);
+            if (requestId !== this.activeClanRequestId) return;
+            this.clanData = data;
             this.renderHeader();
             this.renderMembers();
             this.setupClanChart();
-            initOrbitAnimation(this.clanData);
+            initOrbitAnimation(this.clanData, this.featuredPlayerData);
             this.showState('content');
+            this.scheduleBackgroundSync();
         } catch (error) {
+            if (requestId !== this.activeClanRequestId) return;
             this.dom.errorMessage.textContent = error.message || 'Error al cargar los datos del clan.';
             this.showState('error');
         }
@@ -1090,7 +1271,7 @@ export class ClanTrackerApp {
     }
 }
 
-export function initOrbitAnimation(clanData) {
+export function initOrbitAnimation(clanData, featuredPlayerData = null) {
     const container = document.getElementById('orbit-system-container');
     const template = document.getElementById('orbit-satellite-template');
     if (!container || !template || !clanData || !clanData.members) return;
@@ -1099,11 +1280,15 @@ export function initOrbitAnimation(clanData) {
 
     const members = clanData.members;
     const featured = APP_CONFIG.ORBIT_FEATURED_PLAYER;
-    const userAcc = members.find((m) => m.tag === featured.tag) || {
+    const userAcc = members.find((m) => m.tag === featured.tag) || (featuredPlayerData ? {
+        tag: featuredPlayerData.tag || featured.tag,
+        name: featuredPlayerData.name || featured.name,
+        icon: featuredPlayerData.icon || { id: featured.iconId }
+    } : {
         tag: featured.tag,
         name: featured.name,
         icon: { id: featured.iconId }
-    };
+    });
     const usedTags = new Set([userAcc.tag]);
 
     const president = members.find((m) => m.role === 'president' && !usedTags.has(m.tag)) || members.find((m) => !usedTags.has(m.tag));
@@ -1115,10 +1300,10 @@ export function initOrbitAnimation(clanData) {
     const topPlayer = members.find((m) => !usedTags.has(m.tag)) || members[3] || members[0];
 
     const orbitData = [];
-    if (userAcc) orbitData.push({ name: `Yo (${userAcc.name})`, icon: getProfileIconUrl(userAcc.icon?.id) });
-    if (president) orbitData.push({ name: `Presi (${president.name})`, icon: getProfileIconUrl(president.icon?.id) });
-    if (vicePresident) orbitData.push({ name: `Vice (${vicePresident.name})`, icon: getProfileIconUrl(vicePresident.icon?.id) });
-    if (topPlayer) orbitData.push({ name: `Top (${topPlayer.name})`, icon: getProfileIconUrl(topPlayer.icon?.id) });
+    if (userAcc) orbitData.push({ name: `Yo (${userAcc.name})`, icon: getProfileIconUrl(userAcc.icon?.id), isFeatured: true });
+    if (president) orbitData.push({ name: `Presi (${president.name})`, icon: getProfileIconUrl(president.icon?.id), isFeatured: false });
+    if (vicePresident) orbitData.push({ name: `Vice (${vicePresident.name})`, icon: getProfileIconUrl(vicePresident.icon?.id), isFeatured: false });
+    if (topPlayer) orbitData.push({ name: `Top (${topPlayer.name})`, icon: getProfileIconUrl(topPlayer.icon?.id), isFeatured: false });
 
     const fragment = document.createDocumentFragment();
     const duration = 18;
@@ -1126,6 +1311,9 @@ export function initOrbitAnimation(clanData) {
     orbitData.forEach((app, index) => {
         const clone = template.content.cloneNode(true);
         const wrapper = clone.querySelector('.satellite-wrapper');
+        if (app.isFeatured) {
+            wrapper.dataset.featuredOrbit = 'true';
+        }
         const sat = clone.querySelector('.satellite');
         const blob = clone.querySelector('.blob');
         const inner = clone.querySelector('.satellite-inner');
