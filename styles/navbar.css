@@ -114,10 +114,85 @@
     font-size: 0.8rem;
 }
 
-.floating-clan-btn,
-.floating-podium-btn {
+.floating-clan-switcher {
     position: fixed;
     bottom: 32px;
+    right: 32px;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.clan-switcher-menu {
+    min-width: 240px;
+    background: var(--bg-tertiary);
+    border: var(--border-thick);
+    border-radius: 16px;
+    box-shadow: 6px 6px 0px rgba(0, 0, 0, 1);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.clan-switcher-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1.5px solid transparent;
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.clan-switcher-option:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.25);
+    transform: translateX(-2px);
+}
+
+.clan-switcher-option.active {
+    background: rgba(0, 229, 255, 0.12);
+    border-color: var(--accent-neon);
+    color: var(--accent-neon);
+}
+
+.clan-switcher-option-name {
+    font-weight: 800;
+}
+
+.clan-switcher-option-tag {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-family: monospace;
+}
+
+.clan-switcher-option.active .clan-switcher-option-tag {
+    color: var(--accent-neon);
+}
+
+.clan-switcher-chevron {
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+}
+
+.floating-clan-switcher.open .clan-switcher-chevron {
+    transform: rotate(180deg);
+}
+
+.floating-clan-btn,
+.floating-podium-btn {
     background: var(--bg-tertiary);
     border: var(--border-thick);
     box-shadow: 4px 4px 0px rgba(0, 0, 0, 1);
@@ -125,7 +200,6 @@
     font-weight: 800;
     font-size: 0.95rem;
     text-decoration: none;
-    z-index: 50;
     transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
     display: flex;
     align-items: center;
@@ -135,7 +209,7 @@
 }
 
 .floating-clan-btn {
-    right: 32px;
+    position: relative;
     border-radius: 9999px;
     color: var(--text-primary);
     letter-spacing: 0.05em;
@@ -143,7 +217,10 @@
 }
 
 .floating-podium-btn {
+    position: fixed;
+    bottom: 32px;
     left: 32px;
+    z-index: 50;
     color: var(--accent-gold);
 }
 
@@ -189,6 +266,7 @@ body.modal-open {
     overflow: hidden;
 }
 
+body.modal-open .floating-clan-switcher,
 body.modal-open .floating-clan-btn,
 body.modal-open .floating-podium-btn {
     display: none;
@@ -199,9 +277,17 @@ body.modal-open .floating-podium-btn {
         backdrop-filter: none;
     }
 
-    .floating-clan-btn {
+    .floating-clan-switcher {
         bottom: 20px;
         right: 20px;
+    }
+
+    .clan-switcher-menu {
+        min-width: 215px;
+        max-width: calc(100vw - 40px);
+    }
+
+    .floating-clan-btn {
         padding: 10px 18px;
         box-shadow: 3px 3px 0px rgba(0, 0, 0, 1);
     }

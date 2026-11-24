@@ -55,7 +55,7 @@
     justify-content: center;
     gap: 12px;
     width: 100%;
-    max-width: 500px;
+    max-width: 680px;
     margin: 0 auto;
 }
 
@@ -648,9 +648,7 @@
     letter-spacing: 1px;
 }
 
-.w-gen-gain,
-.w-c1-gain,
-.w-c2-gain {
+.winner-gain {
     font-size: 1.1rem;
     text-shadow: 0 0 10px rgba(0, 230, 153, 0.4);
 }
@@ -693,9 +691,7 @@
         font-size: 1rem;
     }
 
-    .w-gen-gain,
-    .w-c1-gain,
-    .w-c2-gain {
+    .winner-gain {
         font-size: 1.3rem;
     }
 }
