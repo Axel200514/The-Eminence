@@ -1,6 +1,6 @@
 # The Eminence
 
-The Eminence is a responsive web tracker designed to monitor clan statistics, member trophy progression, weekly performance rankings, and audit reports for the **The Eminence** Brawl Stars clan family. It combines live API data with historical snapshots to deliver interactive evolution charts, detailed player profiles, and client-side report exports.
+The Eminence is an independent, responsive web tracker platform designed to monitor multi-clan statistics, member trophy progression, weekly performance rankings, and audit reports in Brawl Stars. It combines live API data with historical snapshots to deliver interactive evolution charts, detailed player profiles, and client-side report exports.
 
 > **Disclaimer**: This is a personal, non-commercial community and educational project, it is an unofficial fan-made tracker and is not affiliated with, endorsed, or sponsored by Supercell.
 
@@ -37,14 +37,14 @@ Individual trophy history graph with timeframe filters alongside unlocked Brawle
 | ![The Eminence Player History Desktop](docs/assets/pc-player-history.png) | <img src="docs/assets/mobile-player-history.jpg" width="320" alt="The Eminence Player History Mobile"> |
 
 ### 5. Weekly Winners Announcement
-Celebration overlay highlighting the top weekly performers across Global, Clan 1, and Clan 2 scopes before entering the full leaderboard.
+Celebration overlay highlighting the top weekly performers across Global and configured clan scopes before entering the full leaderboard.
 
 | Desktop View | Mobile View |
 | :---: | :---: |
 | ![The Eminence Weekly Winners Desktop](docs/assets/pc-winners.png) | <img src="docs/assets/mobile-winners.jpg" width="320" alt="The Eminence Weekly Winners Mobile"> |
 
 ### 6. Weekly Podium (Hall of Fame)
-Closed-week performance podium ranking the top three trophy pushers with scope filters (`Todos`, `Clan 1`, `Clan 2`) and period switching.
+Closed-week performance podium ranking the top three trophy pushers with global and per-clan scope filters and period switching.
 
 | Desktop View | Mobile View |
 | :---: | :---: |
@@ -70,8 +70,8 @@ On-demand clan audit generator supporting weekly, monthly, and global historical
 
 - **Serverless Edge & Historical Snapshots**: Cloudflare Pages Functions paired with a Cloudflare D1 database to proxy clan/player requests with caching and record historical trophy snapshots.
 - **Interactive Evolution Charts**: Responsive line graphs powered by Chart.js with `7D`, `Mes`, and `Todo` filters for both clan-wide and individual player histories.
-- **Multi-Clan Support**: Dedicated secondary clan view (`modules/Clan-2/`) sharing core services, charting, and reporting utilities across the clan family.
-- **Weekly Podium & Ghost Zone**: Automated weekly cycle comparisons across Global, Clan 1, and Clan 2 scopes featuring a Top 3 Hall of Fame, winner announcement modal, and low-contribution tracking.
+- **Multi-Clan Support**: Dynamic multi-clan switching configured via `app/app.config.js`, sharing core services, charting, and reporting utilities across all monitored clans.
+- **Weekly Podium & Ghost Zone**: Automated weekly cycle comparisons across Global and per-clan scopes featuring a Top 3 Hall of Fame, winner announcement modal, and low-contribution tracking.
 - **In-Browser Audit Reports & Exports**: Generate weekly, monthly, or global clan audits and export them as multi-page PDFs (`jsPDF` + `html2canvas`), roster CSV spreadsheets (UTF-8 BOM), or shareable PNG player stat cards.
 - **Native Template Rendering**: Uses HTML `<template>` cloning for member cards, brawler grids, podium stands, and report rows to keep DOM updates clean and lightweight.
 - **GPU-Friendly Visual Polish**: Hardware-accelerated animations (`transform` and `opacity` transitions), responsive grid layouts, and local asset icons for Ranked, Fame, Prestige, and game modes.
@@ -111,13 +111,13 @@ The-Eminence/
 ├── functions/                      # Serverless edge endpoints and D1 history queries
 ├── modules/
 │   ├── core/
+│   │   ├── edge/                   # Edge utilities, CORS, and tag normalization
 │   │   └── services/               # HTTP, clan, player, and history API services
-│   ├── shared/
-│   │   └── utils/                  # ChartManager, ReportManager, and formatters
-│   └── Clan-2/                     # Secondary clan view and dedicated service
+│   └── shared/
+│       └── utils/                  # ChartManager, ReportManager, and formatters
 └── app/
     ├── app.js                      # Main application controller and UI lifecycle
-    └── app.config.js               # Application configuration
+    └── app.config.js               # Dynamic multi-clan and platform configuration
 ```
 
 ---
@@ -126,4 +126,8 @@ The-Eminence/
 
 Copyright (c) 2026 Axel (Axel200514). All rights reserved.  
 See [LICENSE](LICENSE) for full terms regarding proprietary source code, UI/UX design restrictions, liability disclaimer, and Supercell Fan Content Policy compliance.
+
+---
+
+<sub>*Development note: AI-assisted tooling was used occasionally during maintenance for multi-clan refactoring, D1/API auditing, race-condition and static bug hunting, and code review.*</sub>
 
