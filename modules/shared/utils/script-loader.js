@@ -1,4 +1,4 @@
-import { APP_CONFIG } from '../../../app/app.config.js?v=2.1.0';
+import { APP_CONFIG } from '../../../app/app.config.js?v=2.2.0';
 
 const loadedScripts = new Map();
 

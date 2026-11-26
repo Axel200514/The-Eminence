@@ -1,4 +1,4 @@
-import { parseUtcDate } from './formatters.js?v=2.1.0';
+import { parseUtcDate } from './formatters.js?v=2.2.0';
 
 export class ChartManager {
     static instances = {};
