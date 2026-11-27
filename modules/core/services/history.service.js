@@ -1,12 +1,13 @@
 import { HttpService } from './http.service.js?v=2.2.0';
 import { APP_CONFIG, buildApiUrl } from '../../../app/app.config.js?v=2.2.0';
+import { normalizeTag } from '../../shared/utils/formatters.js?v=2.2.0';
 
 const cachedDatesByKey = new Map();
 const pendingDatesByKey = new Map();
 
 export class HistoryService {
     static async getAvailableDates(clanTag = null) {
-        const cleanTag = clanTag ? String(clanTag).trim().replace(/^#/, '').toUpperCase() : '';
+        const cleanTag = clanTag ? normalizeTag(clanTag) : '';
         const cacheKey = cleanTag || '__all__';
 
         const cached = cachedDatesByKey.get(cacheKey);
@@ -35,18 +36,14 @@ export class HistoryService {
         return await promise;
     }
 
-    static clearDatesCache() {
-        cachedDatesByKey.clear();
-    }
-
     static async getHistory(type, tag, days = 7, options = {}) {
-        const cleanTag = String(tag).trim().replace(/^#/, '');
+        const cleanTag = normalizeTag(tag);
         const url = buildApiUrl(`${APP_CONFIG.API_ENDPOINTS.HISTORY}?type=${encodeURIComponent(type)}&tag=${encodeURIComponent(cleanTag)}&days=${encodeURIComponent(days)}`);
         return await HttpService.get(url, options);
     }
 
     static async getReport(start, end, tags = []) {
-        const cleanTags = [...new Set(tags.map((t) => String(t).trim().replace(/^#/, '')).filter(Boolean))];
+        const cleanTags = [...new Set(tags.map((t) => normalizeTag(t)).filter(Boolean))];
         if (cleanTags.length === 0) return [];
 
         const chunks = [];
@@ -62,8 +59,8 @@ export class HistoryService {
         return (await Promise.all(promises)).flat();
     }
 
-    static async getPodium(tags, days = 7, period = 'current', clanTag = null) {
-        const cleanTags = [...new Set(tags.map((t) => String(t).trim().replace(/^#/, '').toUpperCase()).filter(Boolean))];
+    static async getPodium(tags, days = 7, period = 'current') {
+        const cleanTags = [...new Set(tags.map((t) => normalizeTag(t)).filter(Boolean))];
         if (cleanTags.length === 0) return [];
 
         const tzOffset = new Date().getTimezoneOffset();
