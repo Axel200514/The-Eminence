@@ -1,6 +1,36 @@
+export const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+export const MONTH_SHORT_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
 export function formatNumber(num) {
     if (typeof num !== 'number' || Number.isNaN(num)) return '0';
     return new Intl.NumberFormat('es-NI').format(num);
+}
+
+export function formatSignedNumber(value) {
+    const num = Number(value) || 0;
+    const prefix = num > 0 ? '+' : '';
+    return `${prefix}${formatNumber(num)}`;
+}
+
+export function normalizeTag(tag) {
+    return String(tag || '').trim().replace(/^#/, '').toUpperCase();
+}
+
+export function sanitizeFilename(name, fallback = 'Archivo') {
+    const cleaned = String(name || '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+    return cleaned || fallback;
+}
+
+export function setAvatarImage(imgEl, url, { reveal = false } = {}) {
+    if (!imgEl) return;
+    imgEl.onerror = () => {
+        imgEl.onerror = null;
+        imgEl.src = getProfileIconUrl('28000000');
+    };
+    imgEl.src = url;
+    if (reveal) {
+        imgEl.classList.remove('hidden');
+    }
 }
 
 export function formatRole(role) {
@@ -25,13 +55,15 @@ export function getRoleBadgeClass(role) {
 
 export function getProfileIconUrl(iconId) {
     const defaultIcon = '28000000';
-    const id = iconId || defaultIcon;
+    const raw = String(iconId ?? '').trim();
+    const id = /^\d+$/.test(raw) ? raw : defaultIcon;
     return `https://cdn.brawlify.com/profile-icons/regular/${id}.png`;
 }
 
 export function getBrawlerIconUrl(brawlerId) {
-    if (!brawlerId) return '';
-    return `https://cdn.brawlify.com/brawlers/borderless/${brawlerId}.png`;
+    const raw = String(brawlerId ?? '').trim();
+    if (!/^\d+$/.test(raw)) return '';
+    return `https://cdn.brawlify.com/brawlers/borderless/${raw}.png`;
 }
 
 export function getRankedIconUrl(rankName, basePath = 'styles/Icons/ranked/') {
@@ -93,7 +125,9 @@ export function getLocalDateString(date = new Date()) {
 }
 
 export function escapeCsvCell(value) {
-    const text = String(value ?? '').replace(/"/g, '""');
+    const raw = String(value ?? '');
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    const text = safe.replace(/"/g, '""');
     return `"${text}"`;
 }
 
