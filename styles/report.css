@@ -359,3 +359,28 @@
     .report-table .th-gain,
     .report-table .inactive-gain { padding-right: 12px; }
 }
+
+.clan-pdf-export-mode,
+.clan-pdf-export-mode .report-modal-container,
+.clan-pdf-export-mode .report-preview {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+}
+
+.clan-pdf-export-mode .report-preview {
+    padding: 0;
+    border: none;
+}
+
+.clan-pdf-export-mode .report-print-area {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    width: 640px;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 22px 26px;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
