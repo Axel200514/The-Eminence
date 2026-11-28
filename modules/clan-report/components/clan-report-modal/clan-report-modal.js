@@ -1,7 +1,12 @@
-import { ClanService } from '../../core/services/clan.service.js?v=2.2.0';
-import { HistoryService } from '../../core/services/history.service.js?v=2.2.0';
-import { getLocalDateString } from './formatters.js?v=2.2.0';
-import { ensureHtml2Canvas, ensureJsPdf } from './script-loader.js?v=2.2.0';
+import { ClanService } from '../../../core/services/clan.service.js?v=2.2.0';
+import { HistoryService } from '../../../core/services/history.service.js?v=2.2.0';
+import {
+    MONTH_NAMES,
+    formatSignedNumber,
+    getLocalDateString,
+    normalizeTag
+} from '../../../shared/utils/formatters.js?v=2.2.0';
+import { exportElementToPdf } from '../../../shared/utils/pdf-export.js?v=2.2.0';
 
 export class ReportManager {
     constructor(getClanDataFn = null, clanTag = 'UPYY88GY', clanName = 'TeamRoyale') {
@@ -14,8 +19,8 @@ export class ReportManager {
     }
 
     setClan(clanTag, clanName = 'TeamRoyale') {
-        const normalizedNew = String(clanTag || '').replace(/^#/, '').toUpperCase();
-        const normalizedOld = String(this.clanTag || '').replace(/^#/, '').toUpperCase();
+        const normalizedNew = normalizeTag(clanTag);
+        const normalizedOld = normalizeTag(this.clanTag);
         this.clanTag = clanTag;
         this.clanName = clanName;
         if (normalizedNew !== normalizedOld) {
@@ -149,8 +154,6 @@ export class ReportManager {
 
         if (btnGenerate) btnGenerate.disabled = false;
 
-        const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-
         if (type === 'weekly') {
             let i = 0;
             let currentOptgroup = null;
@@ -172,7 +175,7 @@ export class ReportManager {
                 }
 
                 const [yearStr, monthStr] = newerDate.split('-');
-                const groupLabel = `${monthNames[parseInt(monthStr, 10) - 1]} ${yearStr}`;
+                const groupLabel = `${MONTH_NAMES[parseInt(monthStr, 10) - 1]} ${yearStr}`;
 
                 if (groupLabel !== currentGroupLabel) {
                     currentGroupLabel = groupLabel;
@@ -221,7 +224,7 @@ export class ReportManager {
 
                 const option = document.createElement('option');
                 option.value = `${olderDate}|${newerDate}`;
-                option.textContent = `${monthNames[parseInt(monthNum, 10) - 1]} (${olderDate.slice(5)} al ${newerDate.slice(5)})`;
+                option.textContent = `${MONTH_NAMES[parseInt(monthNum, 10) - 1]} (${olderDate.slice(5)} al ${newerDate.slice(5)})`;
                 currentOptgroup.appendChild(option);
                 monthsCount++;
             }
@@ -289,7 +292,6 @@ export class ReportManager {
         let riskCount = 0;
         let activeWithVariationCount = 0;
         const historyMap = new Map();
-        const normalizeTag = (tag) => (tag || '').replace(/^#/, '').toUpperCase();
 
         (data || []).forEach((p) => {
             const startTrophies = Number.isFinite(Number(p.start_trophies)) ? Number(p.start_trophies) : 0;
@@ -339,7 +341,7 @@ export class ReportManager {
         mvpList.sort((a, b) => b.gain - a.gain);
 
         const netGainEl = document.getElementById('report-net-gain');
-        netGainEl.textContent = (netGain > 0 ? '+' : '') + netGain + ' Copas';
+        netGainEl.textContent = `${formatSignedNumber(netGain)} Copas`;
         netGainEl.className = netGain >= 0 ? 'gain-good' : 'gain-risk';
 
         const totalCount = membersArray.length > 0 ? membersArray.length : (data || []).length;
@@ -374,7 +376,7 @@ export class ReportManager {
                 mvpPlayers.forEach((p, i) => {
                     const clone = mvpTemplate.content.cloneNode(true);
                     clone.querySelector('.mvp-name').textContent = `#${i + 1} ${p.player_name}`;
-                    clone.querySelector('.mvp-gain').textContent = (p.gain > 0 ? '+' : '') + p.gain;
+                    clone.querySelector('.mvp-gain').textContent = formatSignedNumber(p.gain);
                     mvpFragment.appendChild(clone);
                 });
             }
@@ -410,13 +412,12 @@ export class ReportManager {
                         valSpan.className = 'gain-neutral';
                         valSpan.textContent = 'Sin registro';
                     } else {
-                        const gainStr = (p.gain > 0 ? '+' : '') + p.gain;
                         if (threshold !== null) {
                             valSpan.className = p.gain < threshold ? 'gain-risk' : 'gain-good';
                         } else {
                             valSpan.className = p.gain > 0 ? 'gain-good' : (p.gain < 0 ? 'gain-risk' : 'gain-neutral');
                         }
-                        valSpan.textContent = gainStr;
+                        valSpan.textContent = formatSignedNumber(p.gain);
                     }
                     gainEl.appendChild(valSpan);
                     inactiveFragment.appendChild(clone);
@@ -439,104 +440,17 @@ export class ReportManager {
         }
 
         try {
-            const [html2canvasFn, JsPDF] = await Promise.all([
-                ensureHtml2Canvas(),
-                ensureJsPdf()
-            ]);
-
-            if (document.fonts && document.fonts.ready) {
-                await document.fonts.ready;
-            }
-
-            const canvas = await html2canvasFn(element, {
-                scale: 2,
-                backgroundColor: '#14151f',
-                useCORS: true,
-                scrollX: 0,
-                scrollY: 0,
-                windowWidth: 1200,
+            const cleanTag = normalizeTag(this.clanTag);
+            await exportElementToPdf({
+                element,
+                filename: `Informe_Clan_${cleanTag}_${getLocalDateString()}.pdf`,
                 onclone: (clonedDoc) => {
-                    clonedDoc.body.style.height = 'auto';
-                    clonedDoc.body.style.overflow = 'visible';
-                    clonedDoc.body.style.fontFamily = "'Outfit', system-ui, -apple-system, sans-serif";
-                    clonedDoc.documentElement.style.height = 'auto';
-                    clonedDoc.documentElement.style.overflow = 'visible';
-
-                    const printEl = clonedDoc.getElementById('report-content-print');
-                    if (printEl) {
-                        printEl.style.height = 'auto';
-                        printEl.style.maxHeight = 'none';
-                        printEl.style.overflow = 'visible';
-                        printEl.style.width = '640px';
-                        printEl.style.maxWidth = '640px';
-                        printEl.style.margin = '0 auto';
-                        printEl.style.padding = '22px 26px';
-                        printEl.style.boxSizing = 'border-box';
-                    }
-                    const preview = clonedDoc.getElementById('report-preview-container');
-                    if (preview) {
-                        preview.style.height = 'auto';
-                        preview.style.maxHeight = 'none';
-                        preview.style.overflow = 'visible';
-                        preview.style.padding = '0';
-                        preview.style.border = 'none';
-                    }
-                    const modal = clonedDoc.querySelector('.modal-content');
-                    if (modal) {
-                        modal.style.height = 'auto';
-                        modal.style.maxHeight = 'none';
-                        modal.style.overflow = 'visible';
+                    const reportModal = clonedDoc.getElementById('report-modal');
+                    if (reportModal) {
+                        reportModal.classList.add('clan-pdf-export-mode');
                     }
                 }
             });
-
-            const pageWidth = 595.28;
-            const pageHeight = 841.89;
-            const margin = 20;
-            const contentWidth = pageWidth - (margin * 2);
-            const contentHeightPerPage = pageHeight - (margin * 2);
-            const pxPerPt = canvas.width / contentWidth;
-            const sliceHeightPx = Math.floor(contentHeightPerPage * pxPerPt);
-
-            const doc = new JsPDF('p', 'pt', 'a4');
-            let offsetY = 0;
-            let pageIndex = 0;
-
-            while (offsetY < canvas.height) {
-                if (pageIndex > 0) {
-                    doc.addPage('a4', 'p');
-                }
-                doc.setFillColor(20, 21, 31);
-                doc.rect(0, 0, pageWidth, pageHeight, 'F');
-
-                const currentSliceHeightPx = Math.min(sliceHeightPx, canvas.height - offsetY);
-                const pageCanvas = document.createElement('canvas');
-                pageCanvas.width = canvas.width;
-                pageCanvas.height = currentSliceHeightPx;
-
-                const ctx = pageCanvas.getContext('2d');
-                ctx.drawImage(
-                    canvas,
-                    0,
-                    offsetY,
-                    canvas.width,
-                    currentSliceHeightPx,
-                    0,
-                    0,
-                    canvas.width,
-                    currentSliceHeightPx
-                );
-
-                const sliceImgData = pageCanvas.toDataURL('image/jpeg', 0.95);
-                const renderHeightPt = currentSliceHeightPx / pxPerPt;
-                doc.addImage(sliceImgData, 'JPEG', margin, margin, contentWidth, renderHeightPt, undefined, 'FAST');
-
-                offsetY += currentSliceHeightPx;
-                pageIndex++;
-            }
-
-            const cleanTag = this.clanTag.replace(/^#/, '');
-            doc.save(`Informe_Clan_${cleanTag}_${getLocalDateString()}.pdf`);
         } catch (err) {
             console.error('PDF error:', err);
             this.showError(`Error generando PDF: ${err.message}`);
