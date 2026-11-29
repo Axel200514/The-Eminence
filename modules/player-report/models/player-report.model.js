@@ -135,3 +135,60 @@ export function buildPeriodStats(dailyEntries, startTrophies, netGain, periodCon
     return { avgValue, bestBucket, worstBucket };
 }
 
+export function normalizeHistoryToDays(historyArray) {
+    const validPoints = (Array.isArray(historyArray) ? historyArray : [])
+        .map((entry) => {
+            const parsed = parseUtcDate(entry?.recorded_at);
+            const trophies = Number(entry?.trophies);
+            if (!parsed || !Number.isFinite(trophies)) return null;
+            return { parsed, trophies };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.parsed - b.parsed);
+
+    if (validPoints.length === 0) return [];
+
+    const dayBuckets = new Map();
+    validPoints.forEach((point) => {
+        const key = getLocalDateString(point.parsed);
+        if (!dayBuckets.has(key)) {
+            dayBuckets.set(key, []);
+        }
+        dayBuckets.get(key).push(point);
+    });
+
+    const dailyEntries = [];
+    let previousEnd = null;
+
+    dayBuckets.forEach((bucket, dateKey) => {
+        const first = bucket[0];
+        const last = bucket[bucket.length - 1];
+        const baseline = previousEnd !== null ? previousEnd : first.trophies;
+        const delta = last.trophies - baseline;
+        previousEnd = last.trophies;
+
+        const weekStart = getThuWeekStart(last.parsed);
+        const weekKey = getLocalDateString(weekStart);
+        const weekLabel = formatWeekLabel(weekStart);
+        const shortLabel = last.parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        const tooltipTitle = last.parsed.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+
+        dailyEntries.push({
+            dateKey,
+            monthKey: dateKey.slice(0, 7),
+            weekKey,
+            weekStart,
+            weekLabel,
+            shortLabel,
+            tooltipTitle,
+            firstTrophies: first.trophies,
+            endTrophies: last.trophies,
+            endTrophiesFormatted: formatNumber(last.trophies),
+            peakTrophies: Math.max(...bucket.map((p) => p.trophies)),
+            delta
+        });
+    });
+
+    return dailyEntries;
+}
+
