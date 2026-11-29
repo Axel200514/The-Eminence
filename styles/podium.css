@@ -536,8 +536,6 @@
     opacity: 0;
     border-radius: 4px;
     animation: confettiFall var(--anim-dur, 3s) linear var(--anim-delay, 0s) infinite;
-    transform: translateZ(0);
-    will-change: transform;
 }
 
 @keyframes confettiFall {
