@@ -1,4 +1,4 @@
-﻿import {
+import {
     MONTH_SHORT_NAMES,
     formatNumber,
     getLocalDateString,
@@ -8,10 +8,10 @@
 export const PERIOD_CONFIG = {
     week: {
         label: 'Semana',
-        avgLabel: 'Promedio / DÃ­a',
-        avgUnit: 'dÃ­a',
-        bestLabel: 'Mejor DÃ­a',
-        worstLabel: 'Peor DÃ­a',
+        avgLabel: 'Promedio / Día',
+        avgUnit: 'día',
+        bestLabel: 'Mejor Día',
+        worstLabel: 'Peor Día',
         bucketBy: 'day'
     },
     month: {
@@ -23,7 +23,7 @@ export const PERIOD_CONFIG = {
         bucketBy: 'week'
     },
     all: {
-        label: 'HistÃ³rico',
+        label: 'Histórico',
         avgLabel: 'Promedio / Mes',
         avgUnit: 'mes',
         bestLabel: 'Mejor Mes',
@@ -33,7 +33,7 @@ export const PERIOD_CONFIG = {
 };
 
 export const MODE_TITLES = {
-    line: 'EVOLUCIÃ“N DE COPAS',
+    line: 'EVOLUCIÓN DE COPAS',
     bars: 'SUBIDA DIARIA DE COPAS'
 };
 
@@ -192,3 +192,111 @@ export function normalizeHistoryToDays(historyArray) {
     return dailyEntries;
 }
 
+export function indexDailyEntries(source) {
+    const daySet = new Set();
+    const availableWeeks = new Map();
+    const availableMonths = new Map();
+
+    source.forEach((entry, idx) => {
+        daySet.add(entry.dateKey);
+        const baseline = idx > 0 ? source[idx - 1].endTrophies : entry.firstTrophies;
+
+        if (!availableWeeks.has(entry.weekKey)) {
+            availableWeeks.set(entry.weekKey, {
+                label: entry.weekLabel,
+                weekStart: entry.weekStart,
+                startTrophies: baseline,
+                entries: [],
+                delta: 0
+            });
+        }
+        const weekObj = availableWeeks.get(entry.weekKey);
+        weekObj.entries.push(entry);
+        weekObj.delta = entry.endTrophies - weekObj.startTrophies;
+
+        if (!availableMonths.has(entry.monthKey)) {
+            const [yearStr, monthStr] = entry.monthKey.split('-');
+            const monthIdx = Math.max(0, Number.parseInt(monthStr, 10) - 1);
+            availableMonths.set(entry.monthKey, {
+                shortLabel: `${MONTH_SHORT_NAMES[monthIdx]} ${yearStr}`,
+                startTrophies: baseline,
+                entries: [],
+                delta: 0
+            });
+        }
+        const monthObj = availableMonths.get(entry.monthKey);
+        monthObj.entries.push(entry);
+        monthObj.delta = entry.endTrophies - monthObj.startTrophies;
+    });
+
+    return { daySet, availableWeeks, availableMonths };
+}
+
+export function buildMetricsFromSelection({
+    period,
+    selectedWeekKey,
+    selectedMonthKey,
+    availableWeeks,
+    availableMonths,
+    source
+}) {
+    const periodConfig = PERIOD_CONFIG[period] || PERIOD_CONFIG.week;
+    let selectedEntries = [];
+    let startTrophies = 0;
+    let selectionLabel = periodConfig.label;
+
+    if (period === 'week') {
+        const weekObj = availableWeeks.get(selectedWeekKey);
+        if (weekObj && weekObj.entries.length > 0) {
+            selectedEntries = weekObj.entries;
+            startTrophies = weekObj.startTrophies;
+            selectionLabel = weekObj.label;
+        }
+    } else if (period === 'month') {
+        const monthObj = availableMonths.get(selectedMonthKey);
+        if (monthObj && monthObj.entries.length > 0) {
+            selectedEntries = monthObj.entries;
+            startTrophies = monthObj.startTrophies;
+            selectionLabel = monthObj.shortLabel;
+        }
+    } else if (source.length > 0) {
+        selectedEntries = source;
+        startTrophies = source[0].firstTrophies;
+        selectionLabel = periodConfig.label;
+    }
+
+    if (selectedEntries.length === 0) {
+        return {
+            hasData: false,
+            periodConfig,
+            periodLabel: selectionLabel,
+            daily: [],
+            netGain: 0,
+            startTrophies: 0,
+            endTrophies: 0,
+            peakTrophies: 0,
+            avgValue: 0,
+            bestBucket: null,
+            worstBucket: null
+        };
+    }
+
+    const endTrophies = selectedEntries[selectedEntries.length - 1].endTrophies;
+    const netGain = endTrophies - startTrophies;
+    const peakTrophies = Math.max(...selectedEntries.map((d) => d.peakTrophies));
+    const { avgValue, bestBucket, worstBucket } = buildPeriodStats(selectedEntries, startTrophies, netGain, periodConfig);
+
+    return {
+        hasData: true,
+        periodConfig,
+        periodLabel: selectionLabel,
+        daily: selectedEntries,
+        netGain,
+        startTrophies,
+        endTrophies,
+        peakTrophies,
+        avgValue,
+        bestBucket,
+        worstBucket
+    };
+}
