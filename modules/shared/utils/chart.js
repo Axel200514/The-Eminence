@@ -82,6 +82,158 @@ function createAutoHideTooltipPlugin(delayMs = 3000) {
     };
 }
 
+function buildBarConfig(items, { animated = true, responsive = true } = {}) {
+    const theme = getChartTheme();
+    const labels = items.map((item) => item.shortLabel);
+    const deltas = items.map((item) => item.delta);
+    const backgroundColors = deltas.map((delta) => {
+        if (delta > 0) return toTranslucentColor(theme.green, 0.72);
+        if (delta < 0) return toTranslucentColor(theme.red, 0.72);
+        return toTranslucentColor(theme.textSecondary, 0.35);
+    });
+    const borderColors = deltas.map((delta) => {
+        if (delta > 0) return theme.green;
+        if (delta < 0) return theme.red;
+        return theme.textMuted;
+    });
+
+    return {
+        type: 'bar',
+        plugins: responsive ? [createAutoHideTooltipPlugin(3000)] : [],
+        data: {
+            labels,
+            datasets: [{
+                label: 'VariaciÃ³n de copas',
+                data: deltas,
+                backgroundColor: backgroundColors,
+                borderColor: borderColors,
+                borderWidth: 1.5,
+                borderRadius: 6,
+                maxBarThickness: 42
+            }]
+        },
+        options: {
+            responsive,
+            maintainAspectRatio: false,
+            animation: animated ? { duration: 320, easing: 'easeOutQuart' } : false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: theme.tooltipBg,
+                    titleColor: theme.neon,
+                    bodyColor: theme.textMain,
+                    borderColor: theme.neon,
+                    borderWidth: 1,
+                    callbacks: {
+                        title: (ctxItems) => {
+                            const entry = items[ctxItems?.[0]?.dataIndex ?? 0];
+                            return entry?.tooltipTitle || entry?.shortLabel || '';
+                        },
+                        label: (ctx) => {
+                            const entry = items[ctx.dataIndex];
+                            if (!entry) return '';
+                            const verb = entry.delta > 0 ? 'Subida' : (entry.delta < 0 ? 'Descenso' : 'VariaciÃ³n');
+                            return `${verb}: ${formatSignedNumber(entry.delta)} copas (Cierre: ${entry.endTrophiesFormatted})`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: { color: theme.textSecondary, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+                    grid: { display: false }
+                },
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        color: theme.textMuted,
+                        callback: (value) => (Number(value) === 0 ? '0' : formatSignedNumber(value))
+                    },
+                    grid: {
+                        color: (ctx) => (ctx.tick && ctx.tick.value === 0 ? theme.gridZero : theme.gridSubtle)
+                    }
+                }
+            }
+        }
+    };
+}
+
+function buildDetailedLineConfig(points, { animated = true, responsive = true } = {}) {
+    const theme = getChartTheme();
+    const plotPoints = points.length === 1 ? [points[0], points[0]] : points;
+    const labels = plotPoints.map((p) => p.shortLabel);
+    const values = plotPoints.map((p) => p.endTrophies);
+
+    return {
+        type: 'line',
+        plugins: responsive ? [createAutoHideTooltipPlugin(3000)] : [],
+        data: {
+            labels,
+            datasets: [{
+                label: 'Copas',
+                data: values,
+                borderColor: theme.neon,
+                backgroundColor: toTranslucentColor(theme.neon, 0.12),
+                borderWidth: 2.5,
+                pointRadius: plotPoints.length > 35 ? 2 : 4,
+                pointHoverRadius: 5,
+                pointBackgroundColor: theme.bgMain,
+                pointBorderColor: theme.neon,
+                pointBorderWidth: 2,
+                fill: true,
+                tension: 0.25
+            }]
+        },
+        options: {
+            responsive,
+            maintainAspectRatio: false,
+            animation: animated ? { duration: 320, easing: 'easeOutQuart' } : false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: theme.tooltipBg,
+                    titleColor: theme.neon,
+                    bodyColor: theme.textMain,
+                    borderColor: theme.neon,
+                    borderWidth: 1,
+                    callbacks: {
+                        title: (ctxItems) => {
+                            const entry = plotPoints[ctxItems?.[0]?.dataIndex ?? 0];
+                            return entry?.tooltipTitle || '';
+                        },
+                        label: (ctx) => {
+                            const entry = plotPoints[ctx.dataIndex];
+                            if (!entry) return '';
+                            return [
+                                `Copas: ${entry.endTrophiesFormatted}`,
+                                `VariaciÃ³n del dÃ­a: ${formatSignedNumber(entry.delta)}`
+                            ];
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: { color: theme.textSecondary, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+                    grid: { color: theme.gridFaint }
+                },
+                y: {
+                    ticks: {
+                        color: theme.textMuted,
+                        callback: (value) => formatNumber(Number(value))
+                    },
+                    grid: { color: theme.gridSubtle },
+                    grace: '5%'
+                }
+            }
+        }
+    };
+}
+
 export class ChartManager {
     static instances = {};
 
