@@ -1,4 +1,4 @@
-﻿import { formatNumber, formatSignedNumber, getLocalDateString, parseUtcDate } from './formatters.js?v=2.2.0';
+import { formatNumber, formatSignedNumber, getLocalDateString, parseUtcDate } from './formatters.js?v=2.2.0';
 
 function readCssToken(name, fallback) {
     if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
@@ -103,7 +103,7 @@ function buildBarConfig(items, { animated = true, responsive = true } = {}) {
         data: {
             labels,
             datasets: [{
-                label: 'VariaciÃ³n de copas',
+                label: 'Variación de copas',
                 data: deltas,
                 backgroundColor: backgroundColors,
                 borderColor: borderColors,
@@ -132,7 +132,7 @@ function buildBarConfig(items, { animated = true, responsive = true } = {}) {
                         label: (ctx) => {
                             const entry = items[ctx.dataIndex];
                             if (!entry) return '';
-                            const verb = entry.delta > 0 ? 'Subida' : (entry.delta < 0 ? 'Descenso' : 'VariaciÃ³n');
+                            const verb = entry.delta > 0 ? 'Subida' : (entry.delta < 0 ? 'Descenso' : 'Variación');
                             return `${verb}: ${formatSignedNumber(entry.delta)} copas (Cierre: ${entry.endTrophiesFormatted})`;
                         }
                     }
@@ -210,7 +210,7 @@ function buildDetailedLineConfig(points, { animated = true, responsive = true } 
                             if (!entry) return '';
                             return [
                                 `Copas: ${entry.endTrophiesFormatted}`,
-                                `VariaciÃ³n del dÃ­a: ${formatSignedNumber(entry.delta)}`
+                                `Variación del día: ${formatSignedNumber(entry.delta)}`
                             ];
                         }
                     }
@@ -267,7 +267,7 @@ export class ChartManager {
         emptyEl.textContent = message;
     }
 
-    static render(canvasId, type, dataArray, label, color, emptyMessage = 'Sin datos histÃ³ricos en este perÃ­odo.') {
+    static render(canvasId, type, dataArray, label, color, emptyMessage = 'Sin datos históricos en este período.') {
         const canvas = document.getElementById(canvasId);
         if (!canvas) return;
 
@@ -376,7 +376,7 @@ export class ChartManager {
         this.instances[canvasId] = new Chart(canvas, buildBarConfig(items, { animated: true, responsive: true }));
     }
 
-    static renderDetailedLine(canvasId, points, emptyMessage = 'Sin datos histÃ³ricos en este perÃ­odo.') {
+    static renderDetailedLine(canvasId, points, emptyMessage = 'Sin datos históricos en este período.') {
         const canvas = document.getElementById(canvasId);
         if (!canvas) return;
 
@@ -393,4 +393,24 @@ export class ChartManager {
         this.instances[canvasId] = new Chart(canvas, buildDetailedLineConfig(points, { animated: true, responsive: true }));
     }
 
+    static renderSnapshot(mode, points, { width = 740, height = 320, pixelRatio = 2 } = {}) {
+        if (typeof Chart === 'undefined' || !Array.isArray(points) || points.length === 0) return '';
+        try {
+            const offscreen = document.createElement('canvas');
+            offscreen.width = width;
+            offscreen.height = height;
+
+            const config = mode === 'bars'
+                ? buildBarConfig(points, { animated: false, responsive: false })
+                : buildDetailedLineConfig(points, { animated: false, responsive: false });
+            config.options.devicePixelRatio = pixelRatio;
+
+            const tempChart = new Chart(offscreen, config);
+            const dataUrl = offscreen.toDataURL('image/png');
+            tempChart.destroy();
+            return dataUrl;
+        } catch {
+            return '';
+        }
+    }
 }
