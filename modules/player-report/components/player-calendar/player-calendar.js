@@ -1,4 +1,4 @@
-﻿import {
+import {
     MONTH_NAMES,
     MONTH_SHORT_NAMES,
     formatSignedNumber,
@@ -134,6 +134,107 @@ export class PlayerCalendar {
         }
     }
 
-    renderMonths() {}
-    renderWeeks() {}
+    renderMonths({ state, titleEl, noteEl, weekdaysEl, gridEl }) {
+        this.ensureAnchor(state);
+        if (titleEl) titleEl.textContent = String(this.calendarYear);
+        if (noteEl) noteEl.textContent = 'Vista por día bloqueada · Elige un mes completo';
+        if (weekdaysEl) weekdaysEl.classList.add('hidden');
+        gridEl.className = 'pd-cal-grid is-months';
+
+        const template = document.getElementById('pd-cal-month-template');
+        if (!template) return;
+
+        const frag = document.createDocumentFragment();
+        MONTH_SHORT_NAMES.forEach((shortName, idx) => {
+            const monthKey = `${this.calendarYear}-${String(idx + 1).padStart(2, '0')}`;
+            const info = state.availableMonths.get(monthKey);
+            const clone = template.content.cloneNode(true);
+            const btn = clone.querySelector('.pd-cal-month-btn');
+            const nameEl = clone.querySelector('.pd-cal-month-name');
+            const metaEl = clone.querySelector('.pd-cal-month-meta');
+
+            nameEl.textContent = shortName;
+
+            if (info) {
+                metaEl.textContent = formatSignedNumber(info.delta);
+                metaEl.classList.add(getGainClass(info.delta));
+                if (monthKey === state.selectedMonthKey) {
+                    btn.classList.add('active');
+                }
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    this.close();
+                    this.onSelectMonth(monthKey);
+                };
+            } else {
+                btn.disabled = true;
+                btn.classList.add('is-locked');
+                metaEl.textContent = 'Sin datos';
+            }
+
+            frag.appendChild(clone);
+        });
+
+        gridEl.appendChild(frag);
+    }
+
+    renderWeeks({ state, titleEl, noteEl, weekdaysEl, gridEl }) {
+        this.ensureAnchor(state);
+        const year = this.calendarMonthDate.getFullYear();
+        const month = this.calendarMonthDate.getMonth();
+        if (titleEl) titleEl.textContent = `${MONTH_NAMES[month]} ${year}`;
+        if (noteEl) noteEl.textContent = 'Vista por día bloqueada · Elige una semana completa (Jue-Mié)';
+        if (weekdaysEl) weekdaysEl.classList.remove('hidden');
+        gridEl.className = 'pd-cal-grid is-weeks';
+
+        const template = document.getElementById('pd-cal-week-template');
+        if (!template) return;
+
+        const firstOfMonth = new Date(year, month, 1);
+        const lastOfMonth = new Date(year, month + 1, 0);
+        let cursor = getThuWeekStart(firstOfMonth);
+        const frag = document.createDocumentFragment();
+
+        while (cursor <= lastOfMonth) {
+            const weekStart = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
+            const weekKey = getLocalDateString(weekStart);
+            const info = state.availableWeeks.get(weekKey);
+            const clone = template.content.cloneNode(true);
+            const rowBtn = clone.querySelector('.pd-cal-week-row');
+            const daySpans = clone.querySelectorAll('.pd-cal-day');
+            const gainEl = clone.querySelector('.pd-cal-week-gain');
+
+            daySpans.forEach((daySpan, offset) => {
+                const dayDate = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + offset);
+                const dayKey = getLocalDateString(dayDate);
+                daySpan.className = 'pd-cal-day';
+                if (dayDate.getMonth() !== month) daySpan.classList.add('is-outside');
+                if (state.daySet.has(dayKey)) daySpan.classList.add('has-data');
+                daySpan.textContent = String(dayDate.getDate());
+            });
+
+            if (info) {
+                gainEl.textContent = formatSignedNumber(info.delta);
+                gainEl.classList.add(getGainClass(info.delta));
+                if (weekKey === state.selectedWeekKey) {
+                    rowBtn.classList.add('active');
+                }
+                rowBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    this.calendarMonthDate = new Date(year, month, 1);
+                    this.close();
+                    this.onSelectWeek(weekKey);
+                };
+            } else {
+                rowBtn.disabled = true;
+                rowBtn.classList.add('is-locked');
+                gainEl.textContent = 'Sin datos';
+            }
+
+            frag.appendChild(clone);
+            cursor = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7);
+        }
+
+        gridEl.appendChild(frag);
+    }
 }
