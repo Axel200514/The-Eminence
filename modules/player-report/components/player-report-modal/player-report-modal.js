@@ -212,4 +212,182 @@ export class PlayerReportManager {
         }
     }
 
+    syncPlayerHeader() {
+        const playerNameEl = document.getElementById('pd-player-name');
+        const playerTagEl = document.getElementById('pd-player-tag');
+        const playerIconEl = document.getElementById('pd-player-icon');
+
+        if (playerNameEl) {
+            playerNameEl.textContent = this.currentPlayer?.name || document.getElementById('player-name')?.textContent || 'Jugador';
+        }
+        if (playerTagEl) {
+            playerTagEl.textContent = this.currentPlayer?.tag || document.getElementById('player-tag')?.textContent || '';
+        }
+        if (playerIconEl) {
+            const iconId = this.currentPlayer?.icon?.id;
+            const fallbackIcon = document.getElementById('player-modal-icon')?.getAttribute('src');
+            if (iconId) {
+                setAvatarImage(playerIconEl, getProfileIconUrl(iconId), { reveal: true });
+            } else if (fallbackIcon && fallbackIcon.startsWith('https://cdn.brawlify.com/')) {
+                setAvatarImage(playerIconEl, fallbackIcon, { reveal: true });
+            } else {
+                playerIconEl.classList.add('hidden');
+            }
+        }
+    }
+
+    prepareContext({ player = null, tag = '', days = 7 } = {}) {
+        const tagChanged = this.service.setHistory(tag, [], { isFull: false });
+        if (tagChanged) {
+            this.selectedWeekKey = null;
+            this.selectedMonthKey = null;
+            this.currentReport = null;
+            this.calendar.reset();
+        }
+        this.currentPlayer = player;
+        this.currentPeriod = daysToPeriodType(days);
+    }
+
+    setContext({ player = null, tag = '', days = 7, history = [] } = {}) {
+        const tagChanged = this.service.setHistory(tag, history, { isFull: Number(days) === 9999 });
+        if (tagChanged) {
+            this.selectedWeekKey = null;
+            this.selectedMonthKey = null;
+            this.currentReport = null;
+            this.calendar.reset();
+        }
+        this.currentPlayer = player;
+        this.currentPeriod = daysToPeriodType(days);
+        this.syncDefaultSelections();
+
+        if (this.isOpen()) {
+            this.syncPlayerHeader();
+            this.syncFilterButtons();
+            this.renderCurrentSelection();
+            this.ensureFullHistory();
+        }
+    }
+
+    async ensureFullHistory() {
+        const updated = await this.service.loadFullHistory();
+        if (!updated) return;
+        this.syncDefaultSelections();
+        if (this.isOpen()) {
+            this.syncFilterButtons();
+            this.renderCurrentSelection({ onlyIfChanged: true });
+            if (this.calendar.isOpen()) {
+                this.calendar.render();
+            }
+        }
+    }
+
+    open() {
+        const modal = document.getElementById('player-detail-modal');
+        if (!modal) return;
+
+        this.clearPdfError();
+        this.syncPlayerHeader();
+        this.calendar.close();
+        modal.classList.remove('hidden');
+        this.syncFilterButtons();
+        this.renderCurrentSelection();
+        this.ensureFullHistory();
+    }
+
+    close() {
+        const modal = document.getElementById('player-detail-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        this.calendar.close();
+        this.clearPdfError();
+        modal.classList.add('hidden');
+        this.resetClimbBar();
+        this.service.abortPending();
+        ChartManager.destroy('player-detail-chart');
+    }
+
+    syncFilterButtons() {
+        document.querySelectorAll('#pd-period-filters button').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.period === this.currentPeriod);
+        });
+        document.querySelectorAll('#pd-mode-filters button').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.mode === this.currentMode);
+        });
+    }
+
+    switchPeriod(nextPeriod, { fetchFull = true } = {}) {
+        this.currentPeriod = nextPeriod;
+        this.calendar.close();
+        this.syncFilterButtons();
+        this.renderCurrentSelection();
+        if (fetchFull) {
+            this.ensureFullHistory();
+        }
+    }
+
+    switchMode(mode) {
+        this.currentMode = mode;
+        this.syncFilterButtons();
+        if (this.currentReport) {
+            this.renderActiveView(this.currentReport);
+        }
+    }
+
+    renderCurrentSelection({ onlyIfChanged = false } = {}) {
+        const metrics = buildMetricsFromSelection({
+            period: this.currentPeriod,
+            selectedWeekKey: this.selectedWeekKey,
+            selectedMonthKey: this.selectedMonthKey,
+            availableWeeks: this.service.availableWeeks,
+            availableMonths: this.service.availableMonths,
+            source: this.service.getActiveEntries()
+        });
+        if (onlyIfChanged && isSameReport(this.currentReport, metrics)) {
+            return;
+        }
+        this.currentReport = metrics;
+
+        const pdfBtn = document.getElementById('btn-player-report-pdf');
+        const emptyNotice = document.getElementById('player-report-empty');
+        const reportBody = document.getElementById('player-report-body');
+
+        if (!metrics.hasData) {
+            if (pdfBtn) pdfBtn.classList.add('hidden');
+            if (emptyNotice) emptyNotice.classList.remove('hidden');
+            if (reportBody) reportBody.classList.add('hidden');
+            this.resetClimbBar();
+            ChartManager.destroy('player-detail-chart');
+            return;
+        }
+
+        if (pdfBtn) pdfBtn.classList.remove('hidden');
+        if (emptyNotice) emptyNotice.classList.add('hidden');
+        if (reportBody) reportBody.classList.remove('hidden');
+
+        this.renderClimbBar(metrics);
+        this.renderKpis(metrics);
+        this.renderActiveView(metrics);
+    }
+
+    renderActiveView(metrics) {
+        const chartTitleEl = document.getElementById('pd-chart-title');
+        const countEl = document.getElementById('pr-days-count');
+
+        if (chartTitleEl) {
+            chartTitleEl.textContent = MODE_TITLES[this.currentMode] || MODE_TITLES.line;
+        }
+
+        if (countEl) {
+            const count = metrics.daily.length;
+            countEl.textContent = count === 1 ? '1 dÃ­a registrado' : `${count} dÃ­as registrados`;
+        }
+
+        if (this.currentMode === 'bars') {
+            ChartManager.renderBar('player-detail-chart', metrics.daily, 'Sin variaciones diarias registradas.');
+        } else {
+            ChartManager.renderDetailedLine('player-detail-chart', metrics.daily, 'Sin datos histÃ³ricos en este perÃ­odo.');
+        }
+    }
+
+    renderClimbBar() {}
+    renderKpis() {}
 }
