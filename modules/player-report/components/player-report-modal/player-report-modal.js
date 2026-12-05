@@ -1,4 +1,4 @@
-﻿import { ChartManager } from '../../../shared/utils/chart.js?v=2.2.0';
+import { ChartManager } from '../../../shared/utils/chart.js?v=2.2.0';
 import {
     formatNumber,
     formatSignedNumber,
@@ -378,16 +378,176 @@ export class PlayerReportManager {
 
         if (countEl) {
             const count = metrics.daily.length;
-            countEl.textContent = count === 1 ? '1 dÃ­a registrado' : `${count} dÃ­as registrados`;
+            countEl.textContent = count === 1 ? '1 día registrado' : `${count} días registrados`;
         }
 
         if (this.currentMode === 'bars') {
             ChartManager.renderBar('player-detail-chart', metrics.daily, 'Sin variaciones diarias registradas.');
         } else {
-            ChartManager.renderDetailedLine('player-detail-chart', metrics.daily, 'Sin datos histÃ³ricos en este perÃ­odo.');
+            ChartManager.renderDetailedLine('player-detail-chart', metrics.daily, 'Sin datos históricos en este período.');
         }
     }
 
-    renderClimbBar() {}
-    renderKpis() {}
+    renderClimbBar(metrics) {
+        const { netGain, startTrophies, endTrophies, periodLabel } = metrics;
+
+        const netGainEl = document.getElementById('pr-net-gain');
+        const periodBadgeEl = document.getElementById('pr-period-badge');
+        const barFillEl = document.getElementById('pr-bar-fill');
+        const barTextEl = document.getElementById('pr-bar-text');
+        const startEl = document.getElementById('pr-start-trophies');
+        const endEl = document.getElementById('pr-end-trophies');
+
+        const barScale = netGain === 0 ? 0 : 1;
+        let barLabel = 'Sin variación neta (0 copas)';
+        let badgeClass = 'badge badge-senior pr-goal-chip';
+
+        if (netGain > 0) {
+            badgeClass = 'badge badge-senior pr-goal-chip is-complete';
+            barLabel = `Subida neta: ${formatSignedNumber(netGain)} copas`;
+        } else if (netGain < 0) {
+            badgeClass = 'badge badge-senior pr-goal-chip is-negative';
+            barLabel = `Descenso neto: ${formatSignedNumber(netGain)} copas`;
+        }
+
+        if (netGainEl) {
+            netGainEl.textContent = `${formatSignedNumber(netGain)} Copas`;
+            netGainEl.className = `pr-climb-value ${getGainClass(netGain)}`;
+        }
+
+        if (periodBadgeEl) {
+            periodBadgeEl.textContent = periodLabel;
+            periodBadgeEl.className = badgeClass;
+        }
+
+        if (barFillEl) {
+            barFillEl.classList.remove('is-positive', 'is-negative', 'is-neutral');
+            if (netGain > 0) barFillEl.classList.add('is-positive');
+            else if (netGain < 0) barFillEl.classList.add('is-negative');
+            else barFillEl.classList.add('is-neutral');
+
+            if (barScale === 0) {
+                this.resetClimbBar();
+            } else if (barFillEl.style.getPropertyValue('--climb-scale') !== '1' && this.climbBarRafId === null) {
+                barFillEl.style.setProperty('--climb-scale', '0');
+                this.climbBarRafId = requestAnimationFrame(() => {
+                    this.climbBarRafId = requestAnimationFrame(() => {
+                        this.climbBarRafId = null;
+                        barFillEl.style.setProperty('--climb-scale', '1');
+                    });
+                });
+            }
+        }
+
+        if (barTextEl) barTextEl.textContent = barLabel;
+        if (startEl) startEl.textContent = `Inicio: ${formatNumber(startTrophies)}`;
+        if (endEl) endEl.textContent = `Cierre: ${formatNumber(endTrophies)}`;
+    }
+
+    renderKpis(metrics) {
+        const { periodConfig, avgValue, bestBucket, worstBucket, peakTrophies } = metrics;
+        const avgLabelEl = document.getElementById('pr-avg-label');
+        const bestLabelEl = document.getElementById('pr-best-label');
+        const worstLabelEl = document.getElementById('pr-worst-label');
+        const avgEl = document.getElementById('pr-avg-daily');
+        const bestEl = document.getElementById('pr-best-day');
+        const worstEl = document.getElementById('pr-worst-day');
+        const peakEl = document.getElementById('pr-peak-trophies');
+
+        if (avgLabelEl) avgLabelEl.textContent = periodConfig.avgLabel;
+        if (bestLabelEl) bestLabelEl.textContent = periodConfig.bestLabel;
+        if (worstLabelEl) worstLabelEl.textContent = periodConfig.worstLabel;
+
+        if (avgEl) {
+            avgEl.textContent = `${formatSignedNumber(avgValue)} / ${periodConfig.avgUnit}`;
+            avgEl.className = `pr-kpi-value ${getGainClass(avgValue)}`;
+        }
+
+        if (bestEl && bestBucket) {
+            bestEl.textContent = `${formatSignedNumber(bestBucket.delta)} (${bestBucket.label})`;
+            bestEl.className = `pr-kpi-value ${getGainClass(bestBucket.delta)}`;
+        }
+
+        if (worstEl && worstBucket) {
+            worstEl.textContent = `${formatSignedNumber(worstBucket.delta)} (${worstBucket.label})`;
+            worstEl.className = `pr-kpi-value ${getGainClass(worstBucket.delta)}`;
+        }
+
+        if (peakEl) {
+            peakEl.textContent = formatNumber(peakTrophies);
+        }
+    }
+
+    async downloadPDF() {
+        const btn = document.getElementById('btn-player-report-pdf');
+        const card = document.getElementById('player-report-card');
+        if (!card || !this.currentReport?.hasData) return;
+
+        this.calendar.close();
+        this.clearPdfError();
+
+        const btnText = btn?.querySelector('.btn-share-text');
+        if (btn) btn.disabled = true;
+        if (btnText) btnText.textContent = 'Generando...';
+
+        const playerName = this.currentPlayer?.name || document.getElementById('pd-player-name')?.textContent || 'Jugador';
+        const playerTag = this.currentPlayer?.tag || document.getElementById('pd-player-tag')?.textContent || '';
+        const periodLabel = this.currentReport.periodLabel;
+        const barScale = this.currentReport.netGain === 0 ? 0 : 1;
+
+        const pdfPlayerEl = document.getElementById('pr-pdf-player-name');
+        const pdfPeriodEl = document.getElementById('pr-pdf-period');
+        if (pdfPlayerEl) pdfPlayerEl.textContent = `${playerName} ${playerTag}`.trim();
+        if (pdfPeriodEl) pdfPeriodEl.textContent = `Informe Detallado • Período: ${periodLabel}`;
+
+        try {
+            const safeName = sanitizeFilename(playerName, 'Jugador');
+            let chartSnapshotUrl = ChartManager.renderSnapshot(this.currentMode, this.currentReport.daily);
+            if (!chartSnapshotUrl) {
+                const instance = ChartManager.instances['player-detail-chart'];
+                if (instance) instance.update('none');
+                const sourceCanvas = document.getElementById('player-detail-chart');
+                chartSnapshotUrl = sourceCanvas ? sourceCanvas.toDataURL('image/png') : '';
+            }
+
+            await exportElementToPdf({
+                element: card,
+                filename: `Informe_Detallado_${safeName}_${getLocalDateString()}.pdf`,
+                onclone: (clonedDoc) => {
+                    const modalContent = clonedDoc.querySelector('.player-detail-modal-content');
+                    if (modalContent) {
+                        modalContent.classList.add('pdf-export-modal-content');
+                    }
+
+                    const pdfHeader = clonedDoc.getElementById('pr-pdf-header');
+                    if (pdfHeader) pdfHeader.classList.remove('hidden');
+
+                    const clonedCard = clonedDoc.getElementById('player-report-card');
+                    if (clonedCard) {
+                        clonedCard.classList.add('pdf-export-mode');
+                    }
+
+                    const clonedFill = clonedDoc.getElementById('pr-bar-fill');
+                    if (clonedFill && barScale > 0) {
+                        clonedFill.classList.add('pdf-fill-full');
+                    }
+
+                    const clonedCanvas = clonedDoc.getElementById('player-detail-chart');
+                    if (clonedCanvas && chartSnapshotUrl) {
+                        const img = clonedDoc.createElement('img');
+                        img.src = chartSnapshotUrl;
+                        img.alt = 'Gráfico de evolución de copas';
+                        img.className = 'pdf-chart-snapshot';
+                        clonedCanvas.replaceWith(img);
+                    }
+                }
+            });
+        } catch (err) {
+            console.error('Player PDF error:', err);
+            this.showPdfError('No se pudo generar el PDF. Inténtalo de nuevo.');
+        } finally {
+            if (btn) btn.disabled = false;
+            if (btnText) btnText.textContent = 'PDF';
+        }
+    }
 }
