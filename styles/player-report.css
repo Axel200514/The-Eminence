@@ -193,3 +193,198 @@
 .pr-climb-label {
     font-size: 0.72rem;
     font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.pr-climb-value {
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.pd-endpoints-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.pr-endpoint-chip {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-sm);
+    padding: 4px 9px;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.pr-goal-chip {
+    font-size: 0.72rem;
+    padding: 4px 10px;
+}
+
+.pr-goal-chip.is-complete {
+    background: rgba(0, 255, 136, 0.16);
+    color: var(--accent-green);
+    border-color: rgba(0, 255, 136, 0.45);
+}
+
+.pr-goal-chip.is-negative {
+    background: rgba(255, 51, 102, 0.15);
+    color: var(--accent-red);
+    border-color: rgba(255, 51, 102, 0.45);
+}
+
+.pr-climb-bar-track {
+    position: relative;
+    width: 100%;
+    height: 30px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9px;
+    overflow: hidden;
+}
+
+.pr-climb-bar-fill {
+    height: 100%;
+    width: 100%;
+    transform-origin: left center;
+    transform: scaleX(var(--climb-scale, 0));
+    border-radius: 8px;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pr-climb-bar-fill.is-positive {
+    background: linear-gradient(90deg, rgba(0, 255, 136, 0.82), rgba(0, 229, 255, 0.92));
+}
+
+.pr-climb-bar-fill.is-negative {
+    background: linear-gradient(90deg, rgba(255, 51, 102, 0.85), rgba(199, 36, 177, 0.85));
+}
+
+.pr-climb-bar-fill.is-neutral {
+    background: rgba(179, 181, 198, 0.25);
+}
+
+.pr-climb-bar-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #ffffff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    pointer-events: none;
+    padding: 0 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pd-chart-panel {
+    position: relative;
+    background: rgba(10, 10, 15, 0.48);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+}
+
+.pd-calendar-popover {
+    position: absolute;
+    top: 52px;
+    right: 16px;
+    width: 310px;
+    max-width: calc(100% - 24px);
+    background: var(--bg-secondary);
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    border-radius: 12px;
+    padding: 12px;
+    z-index: 30;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85);
+}
+
+.pd-cal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.pd-cal-title {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: 0.03em;
+}
+
+.pd-cal-nav-btn {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.72rem;
+}
+
+.pd-cal-lock-note {
+    margin: 0 0 8px;
+    font-size: 0.68rem;
+    color: var(--accent-neon);
+    text-align: center;
+    opacity: 0.88;
+}
+
+.pd-cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr) 64px;
+    gap: 4px;
+    padding: 0 8px 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.pd-cal-grid.is-months {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.pd-cal-month-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    color: var(--text-main);
+}
+
+.pd-cal-month-btn.active,
+.pd-cal-week-row.active {
+    background: rgba(0, 229, 255, 0.18);
+    border-color: var(--accent-neon);
+}
+
+.pd-cal-month-btn.is-locked,
+.pd-cal-week-row.is-locked {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
