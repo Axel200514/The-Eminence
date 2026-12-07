@@ -388,3 +388,208 @@
     opacity: 0.35;
     cursor: not-allowed;
 }
+
+.pd-cal-month-name {
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.pd-cal-month-meta {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.pd-cal-grid.is-weeks {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.pd-cal-week-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 64px;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 5px 8px;
+    cursor: pointer;
+    color: var(--text-main);
+}
+
+.pd-cal-week-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    pointer-events: none;
+}
+
+.pd-cal-day {
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-align: center;
+    padding: 3px 0;
+    border-radius: 4px;
+    color: var(--text-secondary);
+}
+
+.pd-cal-day.is-outside {
+    opacity: 0.42;
+}
+
+.pd-cal-day.has-data {
+    color: var(--text-main);
+    font-weight: 800;
+    background: rgba(0, 229, 255, 0.12);
+}
+
+.pd-cal-week-gain {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-align: right;
+    font-family: monospace;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.pd-cal-month-meta.gain-good,
+.pd-cal-week-gain.gain-good {
+    color: var(--accent-green);
+}
+
+.pd-cal-month-meta.gain-risk,
+.pd-cal-week-gain.gain-risk {
+    color: var(--accent-red);
+}
+
+.pr-sub-title {
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--accent-neon);
+}
+
+.detail-chart-stage {
+    position: relative;
+    height: 360px;
+    width: 100%;
+}
+
+#player-detail-chart {
+    touch-action: pan-y;
+}
+
+.pd-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+}
+
+.pr-kpi-card {
+    background: rgba(10, 10, 15, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+}
+
+.pr-kpi-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+}
+
+.pr-kpi-value {
+    font-size: 0.96rem;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (hover: hover) {
+    .pd-cal-nav-btn:hover,
+    .pd-cal-month-btn:not(.is-locked):hover,
+    .pd-cal-week-row:not(.is-locked):hover {
+        border-color: var(--accent-neon);
+        background: rgba(0, 229, 255, 0.12);
+    }
+
+    .pd-close-btn:hover {
+        background: rgba(255, 255, 255, 0.25);
+        color: var(--accent-neon);
+    }
+
+    .btn-player-pdf:hover {
+        background: rgba(199, 36, 177, 0.28);
+        border-color: var(--accent-purple);
+    }
+}
+
+@media (max-width: 1024px) {
+    .detail-chart-stage {
+        height: 310px;
+    }
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+    .pd-rotate-hint {
+        display: block;
+    }
+}
+
+@media (max-width: 768px), (orientation: landscape) and (max-height: 580px) {
+    .detail-modal-overlay {
+        padding: 0;
+        align-items: stretch;
+        background: rgba(8, 10, 15, 0.96);
+    }
+
+    .glass-panel.player-detail-modal-content {
+        width: 100%;
+        max-width: 100%;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        border: none;
+        padding: 14px 14px 28px;
+    }
+}
+
+@media (max-width: 768px) {
+    .pd-topbar {
+        align-items: flex-start;
+        gap: 10px;
+        padding-bottom: 10px;
+        padding-right: 44px;
+    }
+
+    .pd-identity {
+        align-items: center;
+        gap: 10px;
+    }
+
+    .pd-player-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .pd-identity-text {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .pd-chart-header {
+        gap: 10px;
+    }
+
+    .pd-chart-title-wrap {
