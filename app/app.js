@@ -1,4 +1,4 @@
-import { APP_CONFIG, resolveClanKey } from './app.config.js?v=2.2.0';
+﻿import { APP_CONFIG, resolveClanKey } from './app.config.js?v=2.2.0';
 import { ClanService } from '../modules/core/services/clan.service.js?v=2.2.0';
 import { PlayerService } from '../modules/core/services/player.service.js?v=2.2.0';
 import { HistoryService } from '../modules/core/services/history.service.js?v=2.2.0';
@@ -7,6 +7,7 @@ import {
     escapeCsvCell,
     formatNumber,
     formatRole,
+    formatSignedNumber,
     getBrawlerIconUrl,
     getFameIconUrl,
     getLocalDateString,
@@ -14,9 +15,13 @@ import {
     getRankedIconUrl,
     getRoleBadgeClass,
     initDynamicYear,
-    parseUtcDate
+    normalizeTag,
+    parseUtcDate,
+    sanitizeFilename,
+    setAvatarImage
 } from '../modules/shared/utils/formatters.js?v=2.2.0';
-import { ReportManager } from '../modules/shared/utils/report.js?v=2.2.0';
+import { ReportManager } from '../modules/clan-report/components/clan-report-modal/clan-report-modal.js?v=2.2.0';
+import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.2.0';
 import { ensureHtml2Canvas } from '../modules/shared/utils/script-loader.js?v=2.2.0';
 
 const CLAN_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
@@ -77,6 +82,7 @@ export class ClanTrackerApp {
 
         const activeClan = this.getActiveClanConfig();
         this.reportManager = new ReportManager(() => this.clanData, activeClan.tag, activeClan.name);
+        this.playerReportManager = new PlayerReportManager();
         this.init();
     }
 
@@ -232,6 +238,8 @@ export class ClanTrackerApp {
 
         const closePlayerModal = () => {
             if (!playerModal || playerModal.classList.contains('hidden')) return;
+            this.playerReportManager.close();
+            this.playerReportManager.resetCache();
             playerModal.classList.add('hidden');
             document.body.classList.remove('modal-open');
             this.activePlayerRequestId++;
@@ -244,6 +252,9 @@ export class ClanTrackerApp {
                 this.playerChartAbortController = null;
             }
         };
+
+        const chartTrigger = document.getElementById('player-chart-trigger');
+        attachButtonBehavior(chartTrigger, () => this.playerReportManager.open());
 
         const closePodiumModal = () => {
             if (!podiumModal || podiumModal.classList.contains('hidden')) return;
@@ -269,6 +280,14 @@ export class ClanTrackerApp {
             if (e.key !== 'Escape') return;
             if (this.dom.clanSwitcherMenu && !this.dom.clanSwitcherMenu.classList.contains('hidden')) {
                 this.toggleClanSwitcher(false);
+                return;
+            }
+            if (this.playerReportManager.isCalendarOpen()) {
+                this.playerReportManager.closeCalendar();
+                return;
+            }
+            if (this.playerReportManager.isOpen()) {
+                this.playerReportManager.close();
                 return;
             }
             if (playerModal && !playerModal.classList.contains('hidden')) {
@@ -353,7 +372,7 @@ export class ClanTrackerApp {
         (historyList || []).forEach((h) => {
             if (h.player_tag) {
                 historyMap[h.player_tag] = h;
-                historyMap[h.player_tag.replace(/^#/, '')] = h;
+                historyMap[normalizeTag(h.player_tag)] = h;
             }
             if (h.oldest_record) {
                 const parsed = parseUtcDate(h.oldest_record);
@@ -378,7 +397,7 @@ export class ClanTrackerApp {
         }
 
         const members = allMembers.map((m) => {
-            const clean = m.tag.replace(/^#/, '');
+            const clean = normalizeTag(m.tag);
             const record = historyMap[m.tag] || historyMap[clean];
             let gain = 0;
             if (record) {
@@ -401,15 +420,20 @@ export class ClanTrackerApp {
         };
     }
 
+    applyPodiumCache(period) {
+        const cached = this.podiumCache?.[period];
+        if (!cached) return false;
+        this.podiumMembersData = cached.members;
+        this.isWeekCompleted = cached.isWeekCompleted;
+        this.cycleDay = cached.cycleDay;
+        this.daysSinceStart = cached.daysSinceStart;
+        this.renderPodiumScope();
+        return true;
+    }
+
     async switchPodiumPeriod(period) {
         this.currentPodiumPeriod = period;
-        if (this.podiumCache && this.podiumCache[period]) {
-            const cached = this.podiumCache[period];
-            this.podiumMembersData = cached.members;
-            this.isWeekCompleted = cached.isWeekCompleted;
-            this.cycleDay = cached.cycleDay;
-            this.daysSinceStart = cached.daysSinceStart;
-            this.renderPodiumScope();
+        if (this.applyPodiumCache(period)) {
             return;
         }
 
@@ -419,13 +443,7 @@ export class ClanTrackerApp {
             if (loading) loading.classList.remove('hidden');
             if (content) content.classList.add('hidden');
             await this.podiumLoadingPromise;
-            if (this.podiumCache && this.podiumCache[period]) {
-                const cached = this.podiumCache[period];
-                this.podiumMembersData = cached.members;
-                this.isWeekCompleted = cached.isWeekCompleted;
-                this.cycleDay = cached.cycleDay;
-                this.daysSinceStart = cached.daysSinceStart;
-                this.renderPodiumScope();
+            if (this.applyPodiumCache(period)) {
                 if (loading) loading.classList.add('hidden');
                 if (content) content.classList.remove('hidden');
                 return;
@@ -522,7 +540,7 @@ export class ClanTrackerApp {
                         this.showAllWinnersAnnouncement();
                     }
                 } else {
-                    if (!isBackground && loading) loading.textContent = 'No se pudieron calcular estadísticas del podio.';
+                    if (!isBackground && loading) loading.textContent = 'No se pudieron calcular estadÃ­sticas del podio.';
                 }
             } catch (e) {
                 console.error('Error loading podium:', e);
@@ -546,18 +564,16 @@ export class ClanTrackerApp {
         clone.querySelector('.p-rank').textContent = rankLabel;
 
         const icon = clone.querySelector('.p-icon');
-        icon.src = getProfileIconUrl(m.icon?.id);
-        icon.onerror = () => { icon.src = getProfileIconUrl('28000000'); };
+        setAvatarImage(icon, getProfileIconUrl(m.icon?.id));
 
         clone.querySelector('.p-name').textContent = m.name;
         clone.querySelector('.p-clan-badge').textContent = m.clanName;
-        clone.querySelector('.p-role').textContent = `• ${formatRole(m.role)}`;
+        clone.querySelector('.p-role').textContent = `â€¢ ${formatRole(m.role)}`;
 
-        const gainSign = m.gain > 0 ? '+' : '';
         const gainClass = m.gain > 0 ? 'positive' : (m.gain < 0 ? 'negative' : 'neutral');
         const gainEl = clone.querySelector('.p-gain');
         gainEl.classList.add(gainClass);
-        clone.querySelector('.p-gain-value').textContent = `${gainSign}${formatNumber(m.gain)}`;
+        clone.querySelector('.p-gain-value').textContent = formatSignedNumber(m.gain);
 
         attachButtonBehavior(item, () => {
             document.getElementById('podium-modal')?.classList.add('hidden');
@@ -591,13 +607,13 @@ export class ClanTrackerApp {
             if (titleEl) {
                 const label = clanCfg.name.toUpperCase();
                 titleEl.textContent = isPrev
-                    ? `🏆 SALÓN DE LA FAMA (${label} - SEMANA PASADA)`
-                    : `🥇 LÍDERES ACTUALES (${label} - DÍA ${day}/7)`;
+                    ? `ðŸ† SALÃ“N DE LA FAMA (${label} - SEMANA PASADA)`
+                    : `ðŸ¥‡ LÃDERES ACTUALES (${label} - DÃA ${day}/7)`;
             }
         } else if (titleEl) {
             titleEl.textContent = isPrev
-                ? '🏆 SALÓN DE LA FAMA (SEMANA PASADA)'
-                : `🥇 LÍDERES ACTUALES (GENERAL - DÍA ${day}/7)`;
+                ? 'ðŸ† SALÃ“N DE LA FAMA (SEMANA PASADA)'
+                : `ðŸ¥‡ LÃDERES ACTUALES (GENERAL - DÃA ${day}/7)`;
         }
 
         const fantasmonesSub = document.querySelector('.fantasmones-header .text-muted');
@@ -624,16 +640,14 @@ export class ClanTrackerApp {
             clone.querySelector('.podium-player-clan').textContent = m.clanName;
 
             const avatar = clone.querySelector('.podium-avatar');
-            avatar.src = getProfileIconUrl(m.icon?.id);
-            avatar.onerror = () => { avatar.src = getProfileIconUrl('28000000'); };
+            setAvatarImage(avatar, getProfileIconUrl(m.icon?.id));
 
             clone.querySelector('.podium-base').textContent = rankNum;
 
-            const gainSign = m.gain > 0 ? '+' : '';
             const gainClass = m.gain > 0 ? 'positive' : (m.gain < 0 ? 'negative' : 'neutral');
             const gainEl = clone.querySelector('.podium-player-gain');
             gainEl.classList.add(gainClass);
-            clone.querySelector('.p-gain-value').textContent = `${gainSign}${formatNumber(m.gain)}`;
+            clone.querySelector('.p-gain-value').textContent = formatSignedNumber(m.gain);
 
             attachButtonBehavior(step, () => {
                 document.getElementById('podium-modal')?.classList.add('hidden');
@@ -653,7 +667,7 @@ export class ClanTrackerApp {
         const bottomFrag = document.createDocumentFragment();
         const ghosts = [...filtered].reverse();
         ghosts.slice(0, 6).forEach((m) => {
-            bottomFrag.appendChild(this.createPodiumListItem(m, '👻', true));
+            bottomFrag.appendChild(this.createPodiumListItem(m, 'ðŸ‘»', true));
         });
         bottomList.appendChild(bottomFrag);
     }
@@ -682,13 +696,13 @@ export class ClanTrackerApp {
         if (titleEl) {
             if (!this.isWeekCompleted) {
                 const day = Math.max(1, Math.min(7, this.cycleDay || Math.ceil(this.daysSinceStart || 1)));
-                titleEl.textContent = `🔥 LÍDERES ACTUALES (DÍA ${day}/7) 🔥`;
+                titleEl.textContent = `ðŸ”¥ LÃDERES ACTUALES (DÃA ${day}/7) ðŸ”¥`;
                 titleEl.classList.remove('text-gold');
                 titleEl.classList.add('text-neon');
             } else {
                 titleEl.textContent = this.currentPodiumPeriod === 'previous'
-                    ? '🏆 GANADORES DE LA SEMANA PASADA 🏆'
-                    : '🏆 GANADORES DE LA SEMANA 🏆';
+                    ? 'ðŸ† GANADORES DE LA SEMANA PASADA ðŸ†'
+                    : 'ðŸ† GANADORES DE LA SEMANA ðŸ†';
                 titleEl.classList.remove('text-neon');
                 titleEl.classList.add('text-gold');
             }
@@ -719,15 +733,13 @@ export class ClanTrackerApp {
             avatarEl.classList.add(isGlobal ? 'winner-avatar' : 'winner-avatar-sm');
             avatarEl.width = isGlobal ? 64 : 54;
             avatarEl.height = isGlobal ? 64 : 54;
-            avatarEl.src = getProfileIconUrl(player.icon?.id);
-            avatarEl.onerror = () => { avatarEl.src = getProfileIconUrl('28000000'); };
+            setAvatarImage(avatarEl, getProfileIconUrl(player.icon?.id));
 
             labelEl.classList.add(isGlobal ? 'text-gold' : 'text-secondary');
             labelEl.textContent = label;
             nameEl.textContent = player.name;
 
-            const gainSign = player.gain > 0 ? '+' : '';
-            gainEl.textContent = `${gainSign}${formatNumber(player.gain)} Copas`;
+            gainEl.textContent = `${formatSignedNumber(player.gain)} Copas`;
 
             listFrag.appendChild(rowClone);
         };
@@ -902,7 +914,7 @@ export class ClanTrackerApp {
         const link = document.createElement('a');
         const url = URL.createObjectURL(blob);
         link.setAttribute('href', url);
-        const safeClanName = (this.clanData.name || 'Clan').replace(/[^a-zA-Z0-9_-]+/g, '_');
+        const safeClanName = sanitizeFilename(this.clanData.name, 'Clan');
         link.setAttribute('download', `Clan_${safeClanName}_Stats_${getLocalDateString()}.csv`);
         document.body.appendChild(link);
         link.click();
@@ -929,7 +941,7 @@ export class ClanTrackerApp {
                     data,
                     'Copas Totales',
                     'rgba(102, 252, 241, 1)',
-                    'Sin snapshots registrados para este período.'
+                    'Sin snapshots registrados para este perÃ­odo.'
                 );
             } catch (e) {
                 if (e.name === 'AbortError') return;
@@ -957,7 +969,7 @@ export class ClanTrackerApp {
 
         this.dom.clanName.textContent = name;
         this.dom.clanTag.textContent = tag;
-        this.dom.clanDesc.textContent = description || 'Sin descripción';
+        this.dom.clanDesc.textContent = description || 'Sin descripciÃ³n';
         this.dom.totalTrophies.textContent = formatNumber(trophies);
         this.dom.memberCount.textContent = `${(members || []).length} / 30`;
         this.dom.requiredTrophies.textContent = formatNumber(requiredTrophies);
@@ -1009,8 +1021,7 @@ export class ClanTrackerApp {
 
             const avatar = clone.querySelector('.member-avatar');
             const iconId = member.icon ? member.icon.id : null;
-            avatar.src = getProfileIconUrl(iconId);
-            avatar.onerror = () => { avatar.src = getProfileIconUrl('28000000'); };
+            setAvatarImage(avatar, getProfileIconUrl(iconId));
 
             clone.querySelector('.member-name').textContent = member.name;
             clone.querySelector('.member-tag').textContent = member.tag;
@@ -1026,8 +1037,8 @@ export class ClanTrackerApp {
         this.dom.membersList.appendChild(fragment);
     }
 
-    async setupPlayerChart(tag, requestId) {
-        const buttons = document.querySelectorAll('#player-chart-filters button');
+    async setupPlayerChart(tag, requestId, playerData = null) {
+        const buttons = document.querySelectorAll('#player-chart-filters button[data-days]');
 
         const loadChart = async (days) => {
             if (this.playerChartAbortController) {
@@ -1045,13 +1056,15 @@ export class ClanTrackerApp {
                     data,
                     'Copas Actuales',
                     'rgba(0, 229, 255, 1)',
-                    'Sin datos históricos del jugador en este período.'
+                    'Sin datos histÃ³ricos del jugador en este perÃ­odo.'
                 );
+                this.playerReportManager.setContext({ player: playerData, tag, days, history: data });
             } catch (e) {
                 if (e.name === 'AbortError') return;
                 console.error('Error loading player chart:', e);
                 if (requestId === this.activePlayerRequestId) {
                     ChartManager.render('player-chart', 'player', [], 'Copas Actuales', 'rgba(0, 229, 255, 1)', 'No se pudo cargar el historial.');
+                    this.playerReportManager.setContext({ player: playerData, tag, days, history: [] });
                 }
             }
         };
@@ -1133,7 +1146,7 @@ export class ClanTrackerApp {
             const currentRanked = data.rankedRankName || 'Sin Rango';
             const currentRankedElo = data.rankedElo ? `Ranked Actual (${formatNumber(data.rankedElo)})` : 'Ranked Actual';
             const highestRanked = data.highestAllTimeRankedRankName || (data.rankedRankName || 'Sin Rango');
-            const highestRankedElo = data.highestAllTimeRankedElo ? `Récord Ranked (${formatNumber(data.highestAllTimeRankedElo)})` : 'Récord Ranked';
+            const highestRankedElo = data.highestAllTimeRankedElo ? `RÃ©cord Ranked (${formatNumber(data.highestAllTimeRankedElo)})` : 'RÃ©cord Ranked';
 
             const currentFame = data.fameTierName || 'Sin Fama';
             const famePoints = data.fame ? `Fama (${formatNumber(data.fame)} pts)` : 'Fama Mundial';
@@ -1189,7 +1202,7 @@ export class ClanTrackerApp {
                     console.error('Share card error:', err);
                 } finally {
                     captureBtn.disabled = false;
-                    if (btnText) btnText.textContent = 'Tarjeta Gráfica';
+                    if (btnText) btnText.textContent = 'Tarjeta GrÃ¡fica';
                 }
             };
 
