@@ -1,4 +1,4 @@
-﻿import { APP_CONFIG, resolveClanKey } from './app.config.js?v=2.2.0';
+import { APP_CONFIG, resolveClanKey } from './app.config.js?v=2.2.0';
 import { ClanService } from '../modules/core/services/clan.service.js?v=2.2.0';
 import { PlayerService } from '../modules/core/services/player.service.js?v=2.2.0';
 import { HistoryService } from '../modules/core/services/history.service.js?v=2.2.0';
@@ -540,7 +540,7 @@ export class ClanTrackerApp {
                         this.showAllWinnersAnnouncement();
                     }
                 } else {
-                    if (!isBackground && loading) loading.textContent = 'No se pudieron calcular estadÃ­sticas del podio.';
+                    if (!isBackground && loading) loading.textContent = 'No se pudieron calcular estadísticas del podio.';
                 }
             } catch (e) {
                 console.error('Error loading podium:', e);
@@ -568,7 +568,7 @@ export class ClanTrackerApp {
 
         clone.querySelector('.p-name').textContent = m.name;
         clone.querySelector('.p-clan-badge').textContent = m.clanName;
-        clone.querySelector('.p-role').textContent = `â€¢ ${formatRole(m.role)}`;
+        clone.querySelector('.p-role').textContent = `• ${formatRole(m.role)}`;
 
         const gainClass = m.gain > 0 ? 'positive' : (m.gain < 0 ? 'negative' : 'neutral');
         const gainEl = clone.querySelector('.p-gain');
@@ -607,13 +607,13 @@ export class ClanTrackerApp {
             if (titleEl) {
                 const label = clanCfg.name.toUpperCase();
                 titleEl.textContent = isPrev
-                    ? `ðŸ† SALÃ“N DE LA FAMA (${label} - SEMANA PASADA)`
-                    : `ðŸ¥‡ LÃDERES ACTUALES (${label} - DÃA ${day}/7)`;
+                    ? `🏆 SALÓN DE LA FAMA (${label} - SEMANA PASADA)`
+                    : `🥇 LÍDERES ACTUALES (${label} - DÍA ${day}/7)`;
             }
         } else if (titleEl) {
             titleEl.textContent = isPrev
-                ? 'ðŸ† SALÃ“N DE LA FAMA (SEMANA PASADA)'
-                : `ðŸ¥‡ LÃDERES ACTUALES (GENERAL - DÃA ${day}/7)`;
+                ? '🏆 SALÓN DE LA FAMA (SEMANA PASADA)'
+                : `🥇 LÍDERES ACTUALES (GENERAL - DÍA ${day}/7)`;
         }
 
         const fantasmonesSub = document.querySelector('.fantasmones-header .text-muted');
@@ -667,7 +667,7 @@ export class ClanTrackerApp {
         const bottomFrag = document.createDocumentFragment();
         const ghosts = [...filtered].reverse();
         ghosts.slice(0, 6).forEach((m) => {
-            bottomFrag.appendChild(this.createPodiumListItem(m, 'ðŸ‘»', true));
+            bottomFrag.appendChild(this.createPodiumListItem(m, '👻', true));
         });
         bottomList.appendChild(bottomFrag);
     }
@@ -696,13 +696,13 @@ export class ClanTrackerApp {
         if (titleEl) {
             if (!this.isWeekCompleted) {
                 const day = Math.max(1, Math.min(7, this.cycleDay || Math.ceil(this.daysSinceStart || 1)));
-                titleEl.textContent = `ðŸ”¥ LÃDERES ACTUALES (DÃA ${day}/7) ðŸ”¥`;
+                titleEl.textContent = `🔥 LÍDERES ACTUALES (DÍA ${day}/7) 🔥`;
                 titleEl.classList.remove('text-gold');
                 titleEl.classList.add('text-neon');
             } else {
                 titleEl.textContent = this.currentPodiumPeriod === 'previous'
-                    ? 'ðŸ† GANADORES DE LA SEMANA PASADA ðŸ†'
-                    : 'ðŸ† GANADORES DE LA SEMANA ðŸ†';
+                    ? '🏆 GANADORES DE LA SEMANA PASADA 🏆'
+                    : '🏆 GANADORES DE LA SEMANA 🏆';
                 titleEl.classList.remove('text-neon');
                 titleEl.classList.add('text-gold');
             }
@@ -941,7 +941,7 @@ export class ClanTrackerApp {
                     data,
                     'Copas Totales',
                     'rgba(102, 252, 241, 1)',
-                    'Sin snapshots registrados para este perÃ­odo.'
+                    'Sin snapshots registrados para este período.'
                 );
             } catch (e) {
                 if (e.name === 'AbortError') return;
@@ -969,7 +969,7 @@ export class ClanTrackerApp {
 
         this.dom.clanName.textContent = name;
         this.dom.clanTag.textContent = tag;
-        this.dom.clanDesc.textContent = description || 'Sin descripciÃ³n';
+        this.dom.clanDesc.textContent = description || 'Sin descripción';
         this.dom.totalTrophies.textContent = formatNumber(trophies);
         this.dom.memberCount.textContent = `${(members || []).length} / 30`;
         this.dom.requiredTrophies.textContent = formatNumber(requiredTrophies);
@@ -1056,7 +1056,7 @@ export class ClanTrackerApp {
                     data,
                     'Copas Actuales',
                     'rgba(0, 229, 255, 1)',
-                    'Sin datos histÃ³ricos del jugador en este perÃ­odo.'
+                    'Sin datos históricos del jugador en este período.'
                 );
                 this.playerReportManager.setContext({ player: playerData, tag, days, history: data });
             } catch (e) {
@@ -1091,8 +1091,15 @@ export class ClanTrackerApp {
         this.activePlayerRequestId++;
         const requestId = this.activePlayerRequestId;
 
+        this.playerReportManager.close();
+        this.playerReportManager.resetCache();
+
         if (this.playerAbortController) {
             this.playerAbortController.abort();
+        }
+        if (this.playerChartAbortController) {
+            this.playerChartAbortController.abort();
+            this.playerChartAbortController = null;
         }
         this.playerAbortController = new AbortController();
 
@@ -1146,7 +1153,7 @@ export class ClanTrackerApp {
             const currentRanked = data.rankedRankName || 'Sin Rango';
             const currentRankedElo = data.rankedElo ? `Ranked Actual (${formatNumber(data.rankedElo)})` : 'Ranked Actual';
             const highestRanked = data.highestAllTimeRankedRankName || (data.rankedRankName || 'Sin Rango');
-            const highestRankedElo = data.highestAllTimeRankedElo ? `RÃ©cord Ranked (${formatNumber(data.highestAllTimeRankedElo)})` : 'RÃ©cord Ranked';
+            const highestRankedElo = data.highestAllTimeRankedElo ? `Récord Ranked (${formatNumber(data.highestAllTimeRankedElo)})` : 'Récord Ranked';
 
             const currentFame = data.fameTierName || 'Sin Fama';
             const famePoints = data.fame ? `Fama (${formatNumber(data.fame)} pts)` : 'Fama Mundial';
@@ -1195,14 +1202,14 @@ export class ClanTrackerApp {
                         useCORS: true
                     });
                     const link = document.createElement('a');
-                    link.download = `TheEminence_${data.name}.png`;
+                    link.download = `TheEminence_${sanitizeFilename(data.name, 'Jugador')}.png`;
                     link.href = canvas.toDataURL('image/png');
                     link.click();
                 } catch (err) {
                     console.error('Share card error:', err);
                 } finally {
                     captureBtn.disabled = false;
-                    if (btnText) btnText.textContent = 'Tarjeta GrÃ¡fica';
+                    if (btnText) btnText.textContent = 'Tarjeta Gráfica';
                 }
             };
 
@@ -1212,9 +1219,7 @@ export class ClanTrackerApp {
             const modalIcon = document.getElementById('player-modal-icon');
             if (modalIcon) {
                 if (data.icon && data.icon.id) {
-                    modalIcon.src = getProfileIconUrl(data.icon.id);
-                    modalIcon.onerror = () => { modalIcon.src = getProfileIconUrl('28000000'); };
-                    modalIcon.classList.remove('hidden');
+                    setAvatarImage(modalIcon, getProfileIconUrl(data.icon.id), { reveal: true });
                 } else {
                     modalIcon.classList.add('hidden');
                 }
@@ -1271,7 +1276,8 @@ export class ClanTrackerApp {
 
             brawlersList.appendChild(frag);
 
-            this.setupPlayerChart(tag, requestId);
+            this.playerReportManager.prepareContext({ player: data, tag, days: 7 });
+            this.setupPlayerChart(tag, requestId, data);
 
             loading.classList.add('hidden');
             body.classList.remove('hidden');
