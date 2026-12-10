@@ -64,16 +64,31 @@ On-demand clan audit generator supporting weekly, monthly, and global historical
 | :---: | :---: |
 | ![The Eminence Audit Report Desktop](docs/assets/pc-reports.png) | <img src="docs/assets/mobile-reports.jpg" width="320" alt="The Eminence Audit Report Mobile"> |
 
+### 9. Detailed Player Trophy Report & Dual Calendar
+Horizontal player trophy breakdown triggered from the profile chart, featuring period balance tracking, `Línea` / `Barras` chart modes, a Thu–Wed weekly and monthly calendar selector, and dynamic period KPIs (`Promedio`, `Mejor`, `Peor`, `Pico del Período`).
+
+| Desktop View | Mobile View |
+| :---: | :---: |
+| ![The Eminence Player Report Desktop](docs/assets/pc-player-report.jpg) | <img src="docs/assets/mobile-player-report.jpg" width="320" alt="The Eminence Player Report Mobile"> |
+
+### 10. Individual Player PDF Export
+Client-side A4 PDF generation for any selected player period (`Semana`, `Mes`, `Todo`), rendering an offscreen high-DPI chart snapshot alongside the period balance and KPI cards across desktop and mobile devices.
+
+| Desktop View | Mobile View |
+| :---: | :---: |
+| ![The Eminence Player PDF Desktop](docs/assets/pc-player-report-pdf.png) | <img src="docs/assets/mobile-player-report-pdf.jpg" width="320" alt="The Eminence Player PDF Mobile"> |
+
 ---
 
 ## Key Features
 
 - **Serverless Edge & Historical Snapshots**: Cloudflare Pages Functions paired with a Cloudflare D1 database to proxy clan/player requests with caching and record historical trophy snapshots.
-- **Interactive Evolution Charts**: Responsive line graphs powered by Chart.js with `7D`, `Mes`, and `Todo` filters for both clan-wide and individual player histories.
+- **Interactive Evolution Charts**: Responsive line and daily-delta bar charts powered by Chart.js (`7D`, `Mes`, `Todo`, `Línea`, `Barras`) with auto-hiding tooltips for both clan-wide and individual player histories.
+- **Detailed Player Trophy Report & Dual Calendar**: Dedicated horizontal report modal with GPU-composited period balance bar, Thu–Wed weekly and 12-month calendar picker, dynamic period KPIs, and abort-safe full history loading.
 - **Multi-Clan Support**: Dynamic multi-clan switching configured via `app/app.config.js`, sharing core services, charting, and reporting utilities across all monitored clans.
 - **Weekly Podium & Ghost Zone**: Automated weekly cycle comparisons across Global and per-clan scopes featuring a Top 3 Hall of Fame, winner announcement modal, and low-contribution tracking.
-- **In-Browser Audit Reports & Exports**: Generate weekly, monthly, or global clan audits and export them as multi-page PDFs (`jsPDF` + `html2canvas`), roster CSV spreadsheets (UTF-8 BOM), or shareable PNG player stat cards.
-- **Native Template Rendering**: Uses HTML `<template>` cloning for member cards, brawler grids, podium stands, and report rows to keep DOM updates clean and lightweight.
+- **In-Browser Audit Reports & Exports**: Generate weekly, monthly, or global clan audits and individual player trophy reports, exporting them as paginated A4 PDFs (`jsPDF` + `html2canvas`), roster CSV spreadsheets (UTF-8 BOM), or shareable PNG player stat cards.
+- **Native Template Rendering**: Uses HTML `<template>` cloning and `DocumentFragment` batching for member cards, brawler grids, podium stands, calendar grids, and report rows to keep DOM updates clean and lightweight.
 - **GPU-Friendly Visual Polish**: Hardware-accelerated animations (`transform` and `opacity` transitions), responsive grid layouts, and local asset icons for Ranked, Fame, Prestige, and game modes.
 - **Zero-Account Access & Transparency**: Read-only public stats interface with no user logins or tracking cookies, complemented by a dedicated `legal.html` terms and privacy page.
 
@@ -100,21 +115,29 @@ The-Eminence/
 ├── README.md                       # Local project documentation and previews
 ├── docs/
 │   └── assets/                     # Local desktop and mobile preview screenshots
-├── styles/                         # Design tokens, layouts, icons, and fonts
+├── styles/                         # Design tokens, modular stylesheets, icons, and fonts
 │   ├── Fonts/                      # Local Outfit font files (.ttf)
 │   ├── Icons/                      # Ranked, Fame, Prestige, and stat icons
 │   ├── variables.css               # Color palette, borders, shadows, and font-face rules
 │   ├── reset.css                   # Base cross-browser normalization
-│   ├── layout.css                  # Responsive grids, modals, podium, and report styles
-│   ├── utilities.css               # Reusable helper classes
+│   ├── navbar.css                  # Top navigation bar and clan switcher controls
+│   ├── cards.css                   # Clan header, orbit system, charts, and member cards
+│   ├── modals.css                  # Player profile, stats, brawlers, and share card styles
+│   ├── podium.css                  # Weekly podium, ghost zone, and winners overlay
+│   ├── report.css                  # Clan audit modal and print-mode styles
+│   ├── player-report.css           # Horizontal player trophy report, calendar, and PDF styles
+│   ├── legal.css                   # Legal notice page layout
+│   ├── utilities.css               # Reusable helper and PDF root classes
 │   └── animations.css              # GPU-composited podium and highlight animations
 ├── functions/                      # Serverless edge endpoints and D1 history queries
 ├── modules/
 │   ├── core/
 │   │   ├── edge/                   # Edge utilities, CORS, and tag normalization
 │   │   └── services/               # HTTP, clan, player, and history API services
+│   ├── clan-report/                # Clan audit modal and multi-page PDF generator
+│   ├── player-report/              # Player trophy report model, service, calendar, and modal
 │   └── shared/
-│       └── utils/                  # ChartManager, ReportManager, and formatters
+│       └── utils/                  # ChartManager, PDF export helper, script loader, and formatters
 └── app/
     ├── app.js                      # Main application controller and UI lifecycle
     └── app.config.js               # Dynamic multi-clan and platform configuration
