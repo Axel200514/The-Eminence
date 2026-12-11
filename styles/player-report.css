@@ -476,6 +476,13 @@
     position: relative;
     height: 360px;
     width: 100%;
+    min-width: 0;
+}
+
+.detail-chart-stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 #player-detail-chart {

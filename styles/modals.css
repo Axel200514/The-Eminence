@@ -222,6 +222,7 @@
 .player-chart-container {
     padding: 16px;
     margin-bottom: 32px;
+    min-width: 0;
 }
 
 .progression-container {

@@ -2,7 +2,7 @@ import { APP_CONFIG, resolveClanKey } from './app.config.js?v=2.2.0';
 import { ClanService } from '../modules/core/services/clan.service.js?v=2.2.0';
 import { PlayerService } from '../modules/core/services/player.service.js?v=2.2.0';
 import { HistoryService } from '../modules/core/services/history.service.js?v=2.2.0';
-import { ChartManager } from '../modules/shared/utils/chart.js?v=2.2.0';
+import { ChartManager } from '../modules/shared/utils/chart.js?v=2.2.1';
 import {
     escapeCsvCell,
     formatNumber,
@@ -21,7 +21,7 @@ import {
     setAvatarImage
 } from '../modules/shared/utils/formatters.js?v=2.2.0';
 import { ReportManager } from '../modules/clan-report/components/clan-report-modal/clan-report-modal.js?v=2.2.0';
-import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.2.0';
+import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.2.1';
 import { ensureHtml2Canvas } from '../modules/shared/utils/script-loader.js?v=2.2.0';
 
 const CLAN_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
@@ -239,6 +239,7 @@ export class ClanTrackerApp {
             if (!playerModal || playerModal.classList.contains('hidden')) return;
             this.playerReportManager.close();
             this.playerReportManager.resetCache();
+            ChartManager.destroy('player-chart');
             playerModal.classList.add('hidden');
             document.body.classList.remove('modal-open');
             this.activePlayerRequestId++;
@@ -942,9 +943,9 @@ export class ClanTrackerApp {
             this.clanData = data;
             this.renderHeader();
             this.renderMembers();
-            this.setupClanChart();
             initOrbitAnimation(this.clanData, this.featuredPlayerData);
             this.showState('content');
+            this.setupClanChart();
             this.scheduleBackgroundSync();
         } catch (error) {
             if (requestId !== this.activeClanRequestId) return;
@@ -1158,6 +1159,7 @@ export class ClanTrackerApp {
 
         this.playerReportManager.close();
         this.playerReportManager.resetCache();
+        ChartManager.destroy('player-chart');
 
         if (this.playerAbortController) {
             this.playerAbortController.abort();
@@ -1341,11 +1343,11 @@ export class ClanTrackerApp {
 
             brawlersList.appendChild(frag);
 
-            this.playerReportManager.prepareContext({ player: data, tag, days: 7 });
-            this.setupPlayerChart(tag, requestId, data);
-
             loading.classList.add('hidden');
             body.classList.remove('hidden');
+
+            this.playerReportManager.prepareContext({ player: data, tag, days: 7 });
+            this.setupPlayerChart(tag, requestId, data);
         } catch (err) {
             if (err.name === 'AbortError' || requestId !== this.activePlayerRequestId) return;
             loading.classList.add('hidden');

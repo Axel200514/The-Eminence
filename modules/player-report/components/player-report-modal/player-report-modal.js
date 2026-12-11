@@ -1,4 +1,4 @@
-import { ChartManager } from '../../../shared/utils/chart.js?v=2.2.0';
+import { ChartManager } from '../../../shared/utils/chart.js?v=2.2.1';
 import {
     formatNumber,
     formatSignedNumber,

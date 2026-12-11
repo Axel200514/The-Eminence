@@ -52,6 +52,27 @@ function getChartTheme() {
     };
 }
 
+function getSafeDevicePixelRatio() {
+    if (typeof window === 'undefined') return 1;
+    const dpr = Number(window.devicePixelRatio) || 1;
+    return Math.max(1, Math.min(dpr, 2));
+}
+
+function createPixelRatioGuardPlugin() {
+    return {
+        id: 'pixelRatioGuard',
+        beforeDraw(chart) {
+            const dpr = chart.currentDevicePixelRatio || 1;
+            const ctx = chart.ctx;
+            if (!ctx || typeof ctx.getTransform !== 'function') return;
+            const transform = ctx.getTransform();
+            if (Math.abs(transform.a - dpr) > 0.01 || Math.abs(transform.d - dpr) > 0.01) {
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+        }
+    };
+}
+
 function createAutoHideTooltipPlugin(delayMs = 3000) {
     return {
         id: 'autoHideTooltip',
@@ -99,7 +120,7 @@ function buildBarConfig(items, { animated = true, responsive = true } = {}) {
 
     return {
         type: 'bar',
-        plugins: responsive ? [createAutoHideTooltipPlugin(3000)] : [],
+        plugins: responsive ? [createPixelRatioGuardPlugin(), createAutoHideTooltipPlugin(3000)] : [],
         data: {
             labels,
             datasets: [{
@@ -115,6 +136,7 @@ function buildBarConfig(items, { animated = true, responsive = true } = {}) {
         options: {
             responsive,
             maintainAspectRatio: false,
+            devicePixelRatio: getSafeDevicePixelRatio(),
             animation: animated ? { duration: 320, easing: 'easeOutQuart' } : false,
             plugins: {
                 legend: { display: false },
@@ -166,7 +188,7 @@ function buildDetailedLineConfig(points, { animated = true, responsive = true } 
 
     return {
         type: 'line',
-        plugins: responsive ? [createAutoHideTooltipPlugin(3000)] : [],
+        plugins: responsive ? [createPixelRatioGuardPlugin(), createAutoHideTooltipPlugin(3000)] : [],
         data: {
             labels,
             datasets: [{
@@ -187,6 +209,7 @@ function buildDetailedLineConfig(points, { animated = true, responsive = true } 
         options: {
             responsive,
             maintainAspectRatio: false,
+            devicePixelRatio: getSafeDevicePixelRatio(),
             animation: animated ? { duration: 320, easing: 'easeOutQuart' } : false,
             interaction: {
                 mode: 'index',
@@ -237,15 +260,54 @@ function buildDetailedLineConfig(points, { animated = true, responsive = true } 
 export class ChartManager {
     static instances = {};
 
+    static resetCanvasElement(canvas) {
+        if (!canvas) return;
+        canvas.removeAttribute('width');
+        canvas.removeAttribute('height');
+        canvas.style.removeProperty('width');
+        canvas.style.removeProperty('height');
+    }
+
+    static schedulePostLayoutResize(canvasId, chart) {
+        if (!chart || typeof requestAnimationFrame !== 'function') return;
+        chart.$resizeRafId = requestAnimationFrame(() => {
+            chart.$resizeRafId = null;
+            if (this.instances[canvasId] !== chart) return;
+            const canvas = chart.canvas;
+            const parent = canvas?.parentElement;
+            if (!canvas || !parent) return;
+            const targetW = Math.floor(parent.clientWidth);
+            const targetH = Math.floor(parent.clientHeight);
+            if (targetW <= 0 || targetH <= 0) return;
+            const dpr = chart.currentDevicePixelRatio || getSafeDevicePixelRatio();
+            const expectedW = Math.floor(targetW * dpr);
+            const expectedH = Math.floor(targetH * dpr);
+            const transform = typeof chart.ctx?.getTransform === 'function' ? chart.ctx.getTransform() : null;
+            const transformMismatch = transform && (Math.abs(transform.a - dpr) > 0.01 || Math.abs(transform.d - dpr) > 0.01);
+            if (Math.abs(chart.width - targetW) > 1 || Math.abs(chart.height - targetH) > 1 || Math.abs(canvas.width - expectedW) > 2 || Math.abs(canvas.height - expectedH) > 2 || transformMismatch) {
+                chart.resize(targetW, targetH);
+                chart.update('none');
+            }
+        });
+    }
+
     static destroy(canvasId) {
         const instance = this.instances[canvasId];
         if (instance) {
+            const canvas = instance.canvas;
             if (instance.$tooltipHideTimer) {
                 clearTimeout(instance.$tooltipHideTimer);
                 instance.$tooltipHideTimer = null;
             }
+            if (instance.$resizeRafId !== undefined && instance.$resizeRafId !== null && typeof cancelAnimationFrame === 'function') {
+                cancelAnimationFrame(instance.$resizeRafId);
+                instance.$resizeRafId = null;
+            }
             instance.destroy();
             delete this.instances[canvasId];
+            this.resetCanvasElement(canvas);
+        } else if (typeof document !== 'undefined') {
+            this.resetCanvasElement(document.getElementById(canvasId));
         }
     }
 
@@ -317,9 +379,9 @@ export class ChartManager {
             grace: '5%'
         };
 
-        this.instances[canvasId] = new Chart(canvas, {
+        const chart = new Chart(canvas, {
             type: 'line',
-            plugins: [createAutoHideTooltipPlugin(3000)],
+            plugins: [createPixelRatioGuardPlugin(), createAutoHideTooltipPlugin(3000)],
             data: {
                 labels,
                 datasets: [{
@@ -339,6 +401,7 @@ export class ChartManager {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                devicePixelRatio: getSafeDevicePixelRatio(),
                 plugins: {
                     legend: { display: false },
                     tooltip: {
@@ -357,6 +420,8 @@ export class ChartManager {
                 }
             }
         });
+        this.instances[canvasId] = chart;
+        this.schedulePostLayoutResize(canvasId, chart);
     }
 
     static renderBar(canvasId, items, emptyMessage = 'Sin datos suficientes para calcular variaciones.') {
@@ -373,7 +438,9 @@ export class ChartManager {
         this.setEmptyState(canvas, null);
         if (typeof Chart === 'undefined') return;
 
-        this.instances[canvasId] = new Chart(canvas, buildBarConfig(items, { animated: true, responsive: true }));
+        const chart = new Chart(canvas, buildBarConfig(items, { animated: true, responsive: true }));
+        this.instances[canvasId] = chart;
+        this.schedulePostLayoutResize(canvasId, chart);
     }
 
     static renderDetailedLine(canvasId, points, emptyMessage = 'Sin datos históricos en este período.') {
@@ -390,7 +457,9 @@ export class ChartManager {
         this.setEmptyState(canvas, null);
         if (typeof Chart === 'undefined') return;
 
-        this.instances[canvasId] = new Chart(canvas, buildDetailedLineConfig(points, { animated: true, responsive: true }));
+        const chart = new Chart(canvas, buildDetailedLineConfig(points, { animated: true, responsive: true }));
+        this.instances[canvasId] = chart;
+        this.schedulePostLayoutResize(canvasId, chart);
     }
 
     static renderSnapshot(mode, points, { width = 740, height = 320, pixelRatio = 2 } = {}) {
