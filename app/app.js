@@ -96,8 +96,7 @@ export class ClanTrackerApp {
 
     init() {
         initDynamicYear();
-        const localDay = new Date().getDay();
-        this.currentPodiumPeriod = (localDay === 4 || localDay === 5) ? 'previous' : 'current';
+        this.currentPodiumPeriod = 'current';
 
         this.updateClanMetadataUI();
         this.setupEvents();
@@ -340,7 +339,7 @@ export class ClanTrackerApp {
         periodTabs.forEach((button) => {
             button.classList.toggle('active', button.dataset.period === this.currentPodiumPeriod);
             button.onclick = () => {
-                const period = button.dataset.period || 'previous';
+                const period = button.dataset.period || 'current';
                 if (this.currentPodiumPeriod === period) return;
                 periodTabs.forEach((b) => b.classList.remove('active'));
                 button.classList.add('active');
@@ -416,8 +415,17 @@ export class ClanTrackerApp {
             members,
             isWeekCompleted,
             cycleDay,
-            daysSinceStart
+            daysSinceStart,
+            hasHistory: Array.isArray(historyList) && historyList.length > 0
         };
+    }
+
+    getClosedWeekKey(date = new Date()) {
+        const localDay = date.getDay();
+        const daysSinceWed = (localDay - 3 + 7) % 7;
+        const daysToClosedWed = daysSinceWed === 0 ? 7 : daysSinceWed;
+        const closedWed = new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysToClosedWed);
+        return getLocalDateString(closedWed);
     }
 
     applyPodiumCache(period) {
@@ -427,6 +435,10 @@ export class ClanTrackerApp {
         this.isWeekCompleted = cached.isWeekCompleted;
         this.cycleDay = cached.cycleDay;
         this.daysSinceStart = cached.daysSinceStart;
+        const loading = document.getElementById('podium-loading');
+        const content = document.getElementById('podium-content');
+        if (loading) loading.classList.add('hidden');
+        if (content) content.classList.remove('hidden');
         this.renderPodiumScope();
         return true;
     }
@@ -440,12 +452,13 @@ export class ClanTrackerApp {
         if (this.podiumLoadingPromise) {
             const loading = document.getElementById('podium-loading');
             const content = document.getElementById('podium-content');
-            if (loading) loading.classList.remove('hidden');
+            if (loading) {
+                loading.textContent = 'Calculando estadísticas...';
+                loading.classList.remove('hidden');
+            }
             if (content) content.classList.add('hidden');
             await this.podiumLoadingPromise;
             if (this.applyPodiumCache(period)) {
-                if (loading) loading.classList.add('hidden');
-                if (content) content.classList.remove('hidden');
                 return;
             }
         }
@@ -458,20 +471,26 @@ export class ClanTrackerApp {
             if (!isBackground) {
                 const loading = document.getElementById('podium-loading');
                 const content = document.getElementById('podium-content');
-                if (loading) loading.classList.remove('hidden');
+                if (loading) {
+                    loading.textContent = 'Calculando estadísticas...';
+                    loading.classList.remove('hidden');
+                }
                 if (content) content.classList.add('hidden');
             }
             return await this.podiumLoadingPromise;
         }
 
-        const period = targetPeriod || this.currentPodiumPeriod || ((new Date().getDay() === 4 || new Date().getDay() === 5) ? 'previous' : 'current');
+        const period = targetPeriod || this.currentPodiumPeriod || 'current';
         this.currentPodiumPeriod = period;
 
         const loading = document.getElementById('podium-loading');
         const content = document.getElementById('podium-content');
 
         if (!isBackground) {
-            if (loading) loading.classList.remove('hidden');
+            if (loading) {
+                loading.textContent = 'Calculando estadísticas...';
+                loading.classList.remove('hidden');
+            }
             if (content) content.classList.add('hidden');
         }
 
@@ -500,30 +519,29 @@ export class ClanTrackerApp {
                     return;
                 }
 
-                const [prevHistory, currHistory] = await Promise.all([
-                    HistoryService.getPodium(allTags, 7, 'previous').catch((e) => { console.error('Error prev podium:', e); return []; }),
-                    HistoryService.getPodium(allTags, 7, 'current').catch((e) => { console.error('Error curr podium:', e); return []; })
+                const [prevResult, currResult] = await Promise.all([
+                    HistoryService.getPodium(allTags, 7, 'previous')
+                        .then((rows) => ({ ok: true, rows: Array.isArray(rows) ? rows : [] }))
+                        .catch((e) => { console.error('Error prev podium:', e); return { ok: false, rows: [] }; }),
+                    HistoryService.getPodium(allTags, 7, 'current')
+                        .then((rows) => ({ ok: true, rows: Array.isArray(rows) ? rows : [] }))
+                        .catch((e) => { console.error('Error curr podium:', e); return { ok: false, rows: [] }; })
                 ]);
 
                 this.podiumCache = this.podiumCache || {};
-                if (prevHistory && prevHistory.length > 0) {
-                    this.podiumCache.previous = this.processPeriodData('previous', prevHistory, allMembers);
+                if (prevResult.ok && prevResult.rows.length > 0) {
+                    this.podiumCache.previous = this.processPeriodData('previous', prevResult.rows, allMembers);
                 }
-                if (currHistory && currHistory.length > 0) {
-                    this.podiumCache.current = this.processPeriodData('current', currHistory, allMembers);
+                if (currResult.ok) {
+                    this.podiumCache.current = this.processPeriodData('current', currResult.rows, allMembers);
                 }
 
-                const resolvedPeriod = this.podiumCache[this.currentPodiumPeriod]
-                    ? this.currentPodiumPeriod
-                    : (this.podiumCache.previous ? 'previous' : (this.podiumCache.current ? 'current' : null));
-                const active = resolvedPeriod ? this.podiumCache[resolvedPeriod] : null;
+                const activePeriod = this.currentPodiumPeriod || 'current';
+                const active = this.podiumCache[activePeriod] || null;
                 if (active) {
-                    if (resolvedPeriod !== this.currentPodiumPeriod) {
-                        this.currentPodiumPeriod = resolvedPeriod;
-                        document.querySelectorAll('#podium-period-tabs button').forEach((b) => {
-                            b.classList.toggle('active', b.dataset.period === resolvedPeriod);
-                        });
-                    }
+                    document.querySelectorAll('#podium-period-tabs button').forEach((b) => {
+                        b.classList.toggle('active', b.dataset.period === activePeriod);
+                    });
                     this.podiumMembersData = active.members;
                     this.isWeekCompleted = active.isWeekCompleted;
                     this.cycleDay = active.cycleDay;
@@ -539,8 +557,10 @@ export class ClanTrackerApp {
                     if (modal && !modal.classList.contains('hidden')) {
                         this.showAllWinnersAnnouncement();
                     }
-                } else {
-                    if (!isBackground && loading) loading.textContent = 'No se pudieron calcular estadísticas del podio.';
+                } else if (!isBackground && loading) {
+                    loading.textContent = activePeriod === 'previous'
+                        ? 'Aún no hay registros cerrados de la semana pasada.'
+                        : 'No se pudieron calcular estadísticas de la semana actual.';
                 }
             } catch (e) {
                 console.error('Error loading podium:', e);
@@ -673,43 +693,88 @@ export class ClanTrackerApp {
     }
 
     showAllWinnersAnnouncement(force = false) {
-        const today = getLocalDateString();
-        const storageKey = `hasShownWinners_${today}`;
-        if (!force && (this.hasShownWinners || !this.podiumMembersData || localStorage.getItem(storageKey))) return;
-        this.hasShownWinners = true;
+        if (!force && this.hasShownWinners) return;
+
+        const now = new Date();
+        const today = getLocalDateString(now);
+        const localDay = now.getDay();
+        const closedWeekKey = this.getClosedWeekKey(now);
+        const weeklyStorageKey = 'lastShownWeeklyWinners';
+        const dailyStorageKey = 'lastShownDailyLeaders';
+
+        let lastWeeklySeen = null;
+        let lastDailySeen = null;
         try {
-            localStorage.setItem(storageKey, 'true');
+            lastWeeklySeen = localStorage.getItem(weeklyStorageKey);
+            lastDailySeen = localStorage.getItem(dailyStorageKey);
         } catch {
-            return;
+            lastWeeklySeen = null;
+            lastDailySeen = null;
         }
+
+        const previousCache = this.podiumCache?.previous || null;
+        const currentCache = this.podiumCache?.current || null;
+        const isPostCloseWindow = localDay === 4 || localDay === 5;
+
+        let announcementMode = null;
+        let dataset = null;
+
+        if (force) {
+            announcementMode = this.currentPodiumPeriod === 'previous' ? 'previous' : 'current';
+            dataset = this.podiumCache?.[announcementMode] || currentCache || previousCache;
+        } else if (previousCache?.hasHistory && isPostCloseWindow && lastWeeklySeen !== closedWeekKey) {
+            announcementMode = 'previous';
+            dataset = previousCache;
+        } else if (currentCache?.members?.length > 0 && lastDailySeen !== today) {
+            announcementMode = 'current';
+            dataset = currentCache;
+        }
+
+        if (!dataset || !Array.isArray(dataset.members) || dataset.members.length === 0) return;
 
         const template = document.getElementById('winners-announcement-template');
         if (!template) return;
+
+        this.hasShownWinners = true;
+        if (!force) {
+            try {
+                if (announcementMode === 'previous') {
+                    localStorage.setItem(weeklyStorageKey, closedWeekKey);
+                }
+                localStorage.setItem(dailyStorageKey, today);
+                for (let i = localStorage.length - 1; i >= 0; i--) {
+                    const key = localStorage.key(i);
+                    if (key && key.startsWith('hasShownWinners_')) {
+                        localStorage.removeItem(key);
+                    }
+                }
+            } catch {
+            }
+        }
 
         const existing = document.querySelector('.winner-announcement-overlay');
         if (existing) existing.remove();
 
         const clone = template.content.cloneNode(true);
         const overlay = clone.querySelector('.winner-announcement-overlay');
+        const isFinalWinners = announcementMode === 'previous';
 
         const titleEl = clone.querySelector('.winners-title');
         if (titleEl) {
-            if (!this.isWeekCompleted) {
-                const day = Math.max(1, Math.min(7, this.cycleDay || Math.ceil(this.daysSinceStart || 1)));
+            if (!isFinalWinners) {
+                const day = Math.max(1, Math.min(7, dataset.cycleDay || Math.ceil(dataset.daysSinceStart || 1)));
                 titleEl.textContent = `🔥 LÍDERES ACTUALES (DÍA ${day}/7) 🔥`;
                 titleEl.classList.remove('text-gold');
                 titleEl.classList.add('text-neon');
             } else {
-                titleEl.textContent = this.currentPodiumPeriod === 'previous'
-                    ? '🏆 GANADORES DE LA SEMANA PASADA 🏆'
-                    : '🏆 GANADORES DE LA SEMANA 🏆';
+                titleEl.textContent = '🏆 GANADORES DE LA SEMANA PASADA 🏆';
                 titleEl.classList.remove('text-neon');
                 titleEl.classList.add('text-gold');
             }
         }
 
         const getWinner = (scope) => {
-            let list = [...this.podiumMembersData];
+            let list = [...dataset.members];
             if (scope && scope !== 'general') {
                 list = list.filter((m) => m.clanScope === scope);
             }
@@ -758,7 +823,7 @@ export class ClanTrackerApp {
 
         const confettiContainer = clone.querySelector('.confetti-container');
         const confettiTemplate = document.getElementById('confetti-template');
-        if (confettiContainer && confettiTemplate && this.isWeekCompleted) {
+        if (confettiContainer && confettiTemplate && isFinalWinners) {
             const colors = ['#ffcf33', '#ff003c', '#009dff', '#00ff66', '#d000ff'];
             const frag = document.createDocumentFragment();
 

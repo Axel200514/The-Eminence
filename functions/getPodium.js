@@ -12,11 +12,23 @@ const CHUNK_SIZE = 60;
 const MAX_BASELINE_LOOKBACK_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function formatSqlDayEnd(date) {
-    const year = date.getUTCFullYear();
-    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-    const day = String(date.getUTCDate()).padStart(2, '0');
-    return `${year}-${month}-${day} 23:59:59`;
+function formatSqlDayEnd(clientDate, tzOffsetMinutes) {
+    const utcEndMs = Date.UTC(
+        clientDate.getUTCFullYear(),
+        clientDate.getUTCMonth(),
+        clientDate.getUTCDate(),
+        23,
+        59,
+        59
+    ) + (tzOffsetMinutes * 60 * 1000);
+    const utcEnd = new Date(utcEndMs);
+    const year = utcEnd.getUTCFullYear();
+    const month = String(utcEnd.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(utcEnd.getUTCDate()).padStart(2, '0');
+    const hours = String(utcEnd.getUTCHours()).padStart(2, '0');
+    const minutes = String(utcEnd.getUTCMinutes()).padStart(2, '0');
+    const seconds = String(utcEnd.getUTCSeconds()).padStart(2, '0');
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
 }
 
 export async function onRequest(context) {
@@ -87,9 +99,9 @@ export async function onRequest(context) {
             const endCutoff = new Date(clientTime.getTime() - (daysToClosedWed * DAY_MS));
             const startFloor = new Date(startCutoff.getTime() - (MAX_BASELINE_LOOKBACK_DAYS * DAY_MS));
 
-            const startFloorStr = formatSqlDayEnd(startFloor);
-            const startStr = formatSqlDayEnd(startCutoff);
-            const endStr = formatSqlDayEnd(endCutoff);
+            const startFloorStr = formatSqlDayEnd(startFloor, tzOffset);
+            const startStr = formatSqlDayEnd(startCutoff, tzOffset);
+            const endStr = formatSqlDayEnd(endCutoff, tzOffset);
 
             for (const chunk of tagChunks) {
                 const placeholders = chunk.map(() => '?').join(',');
@@ -140,8 +152,8 @@ export async function onRequest(context) {
             const daysToSubtract = daysSinceWed === 0 ? 7 : daysSinceWed;
             const cutoffDate = new Date(clientTime.getTime() - (daysToSubtract * DAY_MS));
             const baselineFloor = new Date(cutoffDate.getTime() - (MAX_BASELINE_LOOKBACK_DAYS * DAY_MS));
-            const baselineFloorStr = formatSqlDayEnd(baselineFloor);
-            const cutoffStr = formatSqlDayEnd(cutoffDate);
+            const baselineFloorStr = formatSqlDayEnd(baselineFloor, tzOffset);
+            const cutoffStr = formatSqlDayEnd(cutoffDate, tzOffset);
 
             for (const chunk of tagChunks) {
                 const placeholders = chunk.map(() => '?').join(',');
