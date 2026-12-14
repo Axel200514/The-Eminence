@@ -1,7 +1,10 @@
 import {
+    checkRateLimit,
+    isAllowedClanTag,
     jsonResponse,
     normalizeTag,
     optionsResponse,
+    rejectDisallowedMethod,
     rejectDisallowedOrigin
 } from '../modules/core/edge/edge-utils.js';
 
@@ -10,11 +13,18 @@ export async function onRequest(context) {
         return optionsResponse(context.request);
     }
 
+    const methodError = rejectDisallowedMethod(context.request);
+    if (methodError) return methodError;
+
     const originError = rejectDisallowedOrigin(context.request);
     if (originError) return originError;
 
+    const rateLimitError = checkRateLimit(context.request, { key: 'getReportDates', limit: 30, windowMs: 60000 });
+    if (rateLimitError) return rateLimitError;
+
     if (!context.env.DB) {
-        return jsonResponse({ error: 'Database not bound' }, { status: 500, request: context.request });
+        console.error('Database not bound');
+        return jsonResponse({ error: 'Servicio no disponible temporalmente' }, { status: 500, request: context.request });
     }
 
     const url = new URL(context.request.url);
@@ -26,6 +36,9 @@ export async function onRequest(context) {
             const clanTag = normalizeTag(rawTag, { withHash: true });
             if (!clanTag) {
                 return jsonResponse({ error: 'Tag de clan inválido' }, { status: 400, request: context.request });
+            }
+            if (!isAllowedClanTag(clanTag)) {
+                return jsonResponse({ error: 'Clan no autorizado' }, { status: 403, request: context.request });
             }
             const query = `
                 SELECT DISTINCT substr(recorded_at, 1, 10) as record_date
@@ -51,6 +64,7 @@ export async function onRequest(context) {
             cacheControl: 'public, max-age=300'
         });
     } catch (e) {
-        return jsonResponse({ error: e.message }, { status: 500, request: context.request });
+        console.error('getReportDates error:', e);
+        return jsonResponse({ error: 'Error interno al consultar fechas de reporte' }, { status: 500, request: context.request });
     }
 }

@@ -1,8 +1,10 @@
 import {
+    checkRateLimit,
     chunkArray,
     jsonResponse,
     normalizeTag,
     optionsResponse,
+    rejectDisallowedMethod,
     rejectDisallowedOrigin
 } from '../modules/core/edge/edge-utils.js';
 
@@ -14,8 +16,14 @@ export async function onRequest(context) {
         return optionsResponse(context.request);
     }
 
+    const methodError = rejectDisallowedMethod(context.request);
+    if (methodError) return methodError;
+
     const originError = rejectDisallowedOrigin(context.request);
     if (originError) return originError;
+
+    const rateLimitError = checkRateLimit(context.request, { key: 'getReport', limit: 30, windowMs: 60000 });
+    if (rateLimitError) return rateLimitError;
 
     const url = new URL(context.request.url);
     const startDate = url.searchParams.get('start');
@@ -23,7 +31,8 @@ export async function onRequest(context) {
     const tagsParam = url.searchParams.get('tags');
 
     if (!context.env.DB) {
-        return jsonResponse({ error: 'Database not bound' }, { status: 500, request: context.request });
+        console.error('Database not bound');
+        return jsonResponse({ error: 'Servicio no disponible temporalmente' }, { status: 500, request: context.request });
     }
     if (!startDate || !endDate) {
         return jsonResponse({ error: 'Missing start or end' }, { status: 400, request: context.request });
@@ -88,6 +97,7 @@ export async function onRequest(context) {
             cacheControl: 'public, max-age=300'
         });
     } catch (e) {
-        return jsonResponse({ error: e.message }, { status: 500, request: context.request });
+        console.error('getReport error:', e);
+        return jsonResponse({ error: 'Error interno al generar reporte' }, { status: 500, request: context.request });
     }
 }

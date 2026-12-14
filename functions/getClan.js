@@ -1,8 +1,11 @@
 import {
+    checkRateLimit,
+    isAllowedClanTag,
     jsonResponse,
     normalizeTag,
     optionsResponse,
     parseJsonSafely,
+    rejectDisallowedMethod,
     rejectDisallowedOrigin
 } from '../modules/core/edge/edge-utils.js';
 
@@ -14,8 +17,14 @@ export async function onRequest(context) {
         return optionsResponse(context.request);
     }
 
+    const methodError = rejectDisallowedMethod(context.request);
+    if (methodError) return methodError;
+
     const originError = rejectDisallowedOrigin(context.request);
     if (originError) return originError;
+
+    const rateLimitError = checkRateLimit(context.request, { key: 'getClan', limit: 30, windowMs: 60000 });
+    if (rateLimitError) return rateLimitError;
 
     const url = new URL(context.request.url);
     const rawTag = url.searchParams.get('tag') || DEFAULT_CLAN_TAG;
@@ -23,12 +32,16 @@ export async function onRequest(context) {
     if (!cleanTag) {
         return jsonResponse({ error: 'Tag de clan inválido' }, { status: 400, request: context.request });
     }
+    if (!isAllowedClanTag(cleanTag)) {
+        return jsonResponse({ error: 'Clan no autorizado' }, { status: 403, request: context.request });
+    }
 
     const formattedTag = `%23${cleanTag}`;
     const apiKey = context.env.BRAWL_API_KEY;
 
     if (!apiKey) {
-        return jsonResponse({ error: 'BRAWL_API_KEY no configurada' }, { status: 500, request: context.request });
+        console.error('Missing BRAWL_API_KEY');
+        return jsonResponse({ error: 'Servicio no disponible temporalmente' }, { status: 500, request: context.request });
     }
 
     try {
@@ -58,11 +71,14 @@ export async function onRequest(context) {
         const data = parsed.data;
 
         if (!response.ok) {
-            return jsonResponse(data, {
-                status: response.status,
-                request: context.request,
-                cacheControl: 'no-store'
-            });
+            return jsonResponse(
+                { error: response.status === 404 ? 'Clan no encontrado' : 'No se pudo obtener la información del clan' },
+                {
+                    status: response.status,
+                    request: context.request,
+                    cacheControl: 'no-store'
+                }
+            );
         }
 
         if (context.env.DB && data && data.tag) {
@@ -106,8 +122,9 @@ export async function onRequest(context) {
             cacheControl: 'public, max-age=7200, s-maxage=7200, stale-while-revalidate=3600'
         });
     } catch (error) {
+        console.error('getClan error:', error);
         return jsonResponse(
-            { error: error.message || 'Error interno al consultar clan' },
+            { error: 'Error interno al consultar clan' },
             { status: 500, request: context.request, cacheControl: 'no-store' }
         );
     }

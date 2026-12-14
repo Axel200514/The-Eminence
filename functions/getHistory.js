@@ -1,7 +1,10 @@
 import {
+    checkRateLimit,
+    isAllowedClanTag,
     jsonResponse,
     normalizeTag,
     optionsResponse,
+    rejectDisallowedMethod,
     rejectDisallowedOrigin,
     validateDays
 } from '../modules/core/edge/edge-utils.js';
@@ -11,8 +14,14 @@ export async function onRequest(context) {
         return optionsResponse(context.request);
     }
 
+    const methodError = rejectDisallowedMethod(context.request);
+    if (methodError) return methodError;
+
     const originError = rejectDisallowedOrigin(context.request);
     if (originError) return originError;
+
+    const rateLimitError = checkRateLimit(context.request, { key: 'getHistory', limit: 60, windowMs: 60000 });
+    if (rateLimitError) return rateLimitError;
 
     const url = new URL(context.request.url);
     const type = url.searchParams.get('type');
@@ -20,7 +29,8 @@ export async function onRequest(context) {
     const daysCheck = validateDays(url.searchParams.get('days'), 7);
 
     if (!context.env.DB) {
-        return jsonResponse({ error: 'Database not bound' }, { status: 500, request: context.request });
+        console.error('Database not bound');
+        return jsonResponse({ error: 'Servicio no disponible temporalmente' }, { status: 500, request: context.request });
     }
     if (!type || !rawTag) {
         return jsonResponse({ error: 'Missing type or tag' }, { status: 400, request: context.request });
@@ -35,6 +45,9 @@ export async function onRequest(context) {
     const tag = normalizeTag(rawTag, { withHash: true });
     if (!tag) {
         return jsonResponse({ error: 'Invalid tag parameter' }, { status: 400, request: context.request });
+    }
+    if (type === 'clan' && !isAllowedClanTag(tag)) {
+        return jsonResponse({ error: 'Clan no autorizado' }, { status: 403, request: context.request });
     }
 
     const dateModifier = daysCheck.value === 9999 ? '-100 years' : `-${daysCheck.value} days`;
@@ -67,6 +80,7 @@ export async function onRequest(context) {
             cacheControl: 'public, max-age=300'
         });
     } catch (e) {
-        return jsonResponse({ error: e.message }, { status: 500, request: context.request });
+        console.error('getHistory error:', e);
+        return jsonResponse({ error: 'Error interno al consultar historial' }, { status: 500, request: context.request });
     }
 }

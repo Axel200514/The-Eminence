@@ -1,8 +1,10 @@
 import {
+    checkRateLimit,
     chunkArray,
     jsonResponse,
     normalizeTag,
     optionsResponse,
+    rejectDisallowedMethod,
     rejectDisallowedOrigin,
     validateDays
 } from '../modules/core/edge/edge-utils.js';
@@ -36,8 +38,14 @@ export async function onRequest(context) {
         return optionsResponse(context.request);
     }
 
+    const methodError = rejectDisallowedMethod(context.request);
+    if (methodError) return methodError;
+
     const originError = rejectDisallowedOrigin(context.request);
     if (originError) return originError;
+
+    const rateLimitError = checkRateLimit(context.request, { key: 'getPodium', limit: 30, windowMs: 60000 });
+    if (rateLimitError) return rateLimitError;
 
     const url = new URL(context.request.url);
     const tagsParam = url.searchParams.get('tags');
@@ -46,7 +54,8 @@ export async function onRequest(context) {
     const period = url.searchParams.get('period') || 'current';
 
     if (!context.env.DB) {
-        return jsonResponse({ error: 'Database not bound' }, { status: 500, request: context.request });
+        console.error('Database not bound');
+        return jsonResponse({ error: 'Servicio no disponible temporalmente' }, { status: 500, request: context.request });
     }
     if (!tagsParam) {
         return jsonResponse({ error: 'Missing tags' }, { status: 400, request: context.request });
@@ -223,6 +232,7 @@ export async function onRequest(context) {
             cacheControl: 'public, max-age=300'
         });
     } catch (e) {
-        return jsonResponse({ error: e.message }, { status: 500, request: context.request });
+        console.error('getPodium error:', e);
+        return jsonResponse({ error: 'Error interno al consultar podio' }, { status: 500, request: context.request });
     }
 }
