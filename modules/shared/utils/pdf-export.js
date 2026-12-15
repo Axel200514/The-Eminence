@@ -4,6 +4,7 @@ export async function exportElementToPdf({
     element,
     filename,
     onclone,
+    avoidBreakSelector = '',
     backgroundColor = '#14151f',
     fillRgb = [20, 21, 31],
     scale = 2,
@@ -20,11 +21,32 @@ export async function exportElementToPdf({
         await document.fonts.ready;
     }
 
+    let measuredHeight = 0;
+    const rawAvoidBlocks = [];
+
     const wrappedOnClone = (clonedDoc) => {
         clonedDoc.documentElement.classList.add('pdf-export-root');
         clonedDoc.body.classList.add('pdf-export-root');
         if (typeof onclone === 'function') {
             onclone(clonedDoc);
+        }
+
+        if (avoidBreakSelector && element.id) {
+            const clonedTarget = clonedDoc.getElementById(element.id);
+            if (clonedTarget) {
+                const targetRect = clonedTarget.getBoundingClientRect();
+                measuredHeight = targetRect.height;
+                if (measuredHeight > 0) {
+                    clonedTarget.querySelectorAll(avoidBreakSelector).forEach((node) => {
+                        const rect = node.getBoundingClientRect();
+                        if (rect.height <= 0) return;
+                        rawAvoidBlocks.push({
+                            top: Math.max(0, rect.top - targetRect.top),
+                            bottom: Math.max(0, rect.bottom - targetRect.top)
+                        });
+                    });
+                }
+            }
         }
     };
 
@@ -54,6 +76,14 @@ export async function exportElementToPdf({
         throw new Error('Dimensiones inválidas al paginar el PDF.');
     }
 
+    const scaleRatioY = measuredHeight > 0 ? (canvas.height / measuredHeight) : scale;
+    const avoidBlocks = rawAvoidBlocks
+        .map((block) => ({
+            top: Math.max(0, Math.floor(block.top * scaleRatioY) - 2),
+            bottom: Math.min(canvas.height, Math.ceil(block.bottom * scaleRatioY) + 2)
+        }))
+        .sort((a, b) => a.top - b.top);
+
     const doc = new JsPDF('p', 'pt', 'a4');
     let offsetY = 0;
     let pageIndex = 0;
@@ -63,7 +93,27 @@ export async function exportElementToPdf({
         doc.setFillColor(...fillRgb);
         doc.rect(0, 0, pageWidth, pageHeight, 'F');
 
-        const currentSliceHeightPx = Math.min(sliceHeightPx, canvas.height - offsetY);
+        let nextEndY = Math.min(offsetY + sliceHeightPx, canvas.height);
+
+        if (nextEndY < canvas.height && avoidBlocks.length > 0) {
+            const minSliceHeight = Math.floor(sliceHeightPx * 0.45);
+            let adjustedEndY = nextEndY;
+
+            for (let i = 0; i < avoidBlocks.length; i++) {
+                const block = avoidBlocks[i];
+                if (block.top > offsetY && block.top < adjustedEndY && block.bottom > adjustedEndY) {
+                    if ((block.top - offsetY) >= minSliceHeight) {
+                        adjustedEndY = Math.min(adjustedEndY, block.top);
+                    }
+                }
+            }
+
+            if (adjustedEndY > offsetY) {
+                nextEndY = adjustedEndY;
+            }
+        }
+
+        const currentSliceHeightPx = Math.max(1, nextEndY - offsetY);
         const pageCanvas = document.createElement('canvas');
         pageCanvas.width = canvas.width;
         pageCanvas.height = currentSliceHeightPx;
@@ -85,7 +135,7 @@ export async function exportElementToPdf({
         const renderHeightPt = currentSliceHeightPx / pxPerPt;
         doc.addImage(sliceImgData, 'JPEG', margin, margin, contentWidth, renderHeightPt, undefined, 'FAST');
 
-        offsetY += currentSliceHeightPx;
+        offsetY = nextEndY;
         pageIndex++;
     }
 
