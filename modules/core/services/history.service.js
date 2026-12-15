@@ -42,7 +42,7 @@ export class HistoryService {
         return await HttpService.get(url, options);
     }
 
-    static async getReport(start, end, tags = []) {
+    static async getReport(start, end, tags = [], options = {}) {
         const cleanTags = [...new Set(tags.map((t) => normalizeTag(t)).filter(Boolean))];
         if (cleanTags.length === 0) return [];
 
@@ -53,7 +53,7 @@ export class HistoryService {
 
         const promises = chunks.map((chunk) => {
             const url = buildApiUrl(`${APP_CONFIG.API_ENDPOINTS.REPORT}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&tags=${encodeURIComponent(chunk.join(','))}`);
-            return HttpService.get(url);
+            return HttpService.get(url, options);
         });
 
         return (await Promise.all(promises)).flat();
