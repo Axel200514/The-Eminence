@@ -56,7 +56,7 @@ export function getThuWeekStart(date) {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysSinceThu);
 }
 
-function formatWeekLabel(weekStart) {
+export function formatWeekLabel(weekStart) {
     const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6);
     const startMonth = MONTH_SHORT_NAMES[weekStart.getMonth()];
     const endMonth = MONTH_SHORT_NAMES[weekEnd.getMonth()];

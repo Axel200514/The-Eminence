@@ -1,6 +1,6 @@
-import { HistoryService } from '../../core/services/history.service.js?v=2.2.0';
+import { HistoryService } from '../../core/services/history.service.js?v=2.3.0';
 import { normalizeTag } from '../../shared/utils/formatters.js?v=2.2.0';
-import { indexDailyEntries, normalizeHistoryToDays } from '../models/player-report.model.js?v=2.2.0';
+import { indexDailyEntries, normalizeHistoryToDays } from '../models/player-report.model.js?v=2.4.6';
 
 export class PlayerReportService {
     constructor() {

@@ -7,10 +7,11 @@ import {
 import {
     getGainClass,
     getThuWeekStart
-} from '../../models/player-report.model.js?v=2.2.0';
+} from '../../models/player-report.model.js?v=2.4.6';
 
 export class PlayerCalendar {
-    constructor({ onSelectMonth, onSelectWeek, onBeforeOpen, getState }) {
+    constructor({ prefix = 'pd', onSelectMonth, onSelectWeek, onBeforeOpen, getState }) {
+        this.prefix = prefix;
         this.onSelectMonth = onSelectMonth;
         this.onSelectWeek = onSelectWeek;
         this.onBeforeOpen = onBeforeOpen;
@@ -22,9 +23,13 @@ export class PlayerCalendar {
         this.bindEvents();
     }
 
+    el(suffix) {
+        return document.getElementById(`${this.prefix}-${suffix}`);
+    }
+
     bindEvents() {
-        const calPrev = document.getElementById('pd-cal-prev');
-        const calNext = document.getElementById('pd-cal-next');
+        const calPrev = this.el('cal-prev');
+        const calNext = this.el('cal-next');
 
         if (calPrev) {
             calPrev.onclick = (e) => {
@@ -42,12 +47,12 @@ export class PlayerCalendar {
     }
 
     isOpen() {
-        const popover = document.getElementById('pd-calendar-popover');
+        const popover = this.el('calendar-popover');
         return Boolean(popover && !popover.classList.contains('hidden'));
     }
 
     containsTarget(target) {
-        const popover = document.getElementById('pd-calendar-popover');
+        const popover = this.el('calendar-popover');
         return Boolean(popover && popover.contains(target));
     }
 
@@ -77,7 +82,7 @@ export class PlayerCalendar {
     }
 
     open() {
-        const popover = document.getElementById('pd-calendar-popover');
+        const popover = this.el('calendar-popover');
         if (!popover) return;
         const state = this.getState();
         this.ensureAnchor(state);
@@ -87,7 +92,7 @@ export class PlayerCalendar {
     }
 
     close() {
-        const popover = document.getElementById('pd-calendar-popover');
+        const popover = this.el('calendar-popover');
         if (popover) popover.classList.add('hidden');
     }
 
@@ -119,10 +124,10 @@ export class PlayerCalendar {
     }
 
     render(state = this.getState()) {
-        const titleEl = document.getElementById('pd-cal-title');
-        const noteEl = document.getElementById('pd-cal-lock-note');
-        const weekdaysEl = document.getElementById('pd-cal-weekdays');
-        const gridEl = document.getElementById('pd-cal-grid');
+        const titleEl = this.el('cal-title');
+        const noteEl = this.el('cal-lock-note');
+        const weekdaysEl = this.el('cal-weekdays');
+        const gridEl = this.el('cal-grid');
         if (!gridEl) return;
 
         gridEl.textContent = '';
@@ -156,8 +161,13 @@ export class PlayerCalendar {
             nameEl.textContent = shortName;
 
             if (info) {
-                metaEl.textContent = formatSignedNumber(info.delta);
-                metaEl.classList.add(getGainClass(info.delta));
+                if (info.hasDelta === false) {
+                    const count = info.entries?.length || 0;
+                    metaEl.textContent = count === 1 ? '1 día' : `${count} días`;
+                } else {
+                    metaEl.textContent = formatSignedNumber(info.delta);
+                    metaEl.classList.add(getGainClass(info.delta));
+                }
                 if (monthKey === state.selectedMonthKey) {
                     btn.classList.add('active');
                 }
@@ -214,8 +224,13 @@ export class PlayerCalendar {
             });
 
             if (info) {
-                gainEl.textContent = formatSignedNumber(info.delta);
-                gainEl.classList.add(getGainClass(info.delta));
+                if (info.hasDelta === false) {
+                    const count = info.entries?.length || 0;
+                    gainEl.textContent = `${count}d`;
+                } else {
+                    gainEl.textContent = formatSignedNumber(info.delta);
+                    gainEl.classList.add(getGainClass(info.delta));
+                }
                 if (weekKey === state.selectedWeekKey) {
                     rowBtn.classList.add('active');
                 }
