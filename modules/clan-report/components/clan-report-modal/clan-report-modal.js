@@ -469,154 +469,171 @@ export class ReportManager {
         }
     }
 
-    renderReport(data, start, end, fullMemberList = []) {
-        document.getElementById('report-preview-container').classList.remove('hidden');
-        document.getElementById('btn-download-pdf').classList.remove('hidden');
-        const titleEl = document.getElementById('report-title-clan');
-        if (titleEl) titleEl.textContent = `Auditoría del Clan: ${this.clanName}`;
-        document.getElementById('report-subtitle-print').textContent = `Período: ${start} hasta ${end}`;
+    renderMetrics(metrics) {
+        this.syncClanHeader();
 
-        const reportType = document.getElementById('report-type-select').value;
-        const threshold = reportType === 'weekly' ? 800 : (reportType === 'monthly' ? 2000 : null);
+        const stageEl = document.getElementById('cr-report-stage');
+        const pdfBtn = document.getElementById('btn-download-pdf');
+        const rangeEl = document.getElementById('cr-period-range');
 
-        let netGain = 0;
-        const mvpList = [];
-        let riskCount = 0;
-        let activeWithVariationCount = 0;
-        const historyMap = new Map();
+        if (stageEl) stageEl.classList.remove('hidden');
+        if (pdfBtn) pdfBtn.classList.remove('hidden');
+        if (rangeEl) {
+            const membersLabel = metrics.totalCount === 1 ? '1 miembro' : `${metrics.totalCount} miembros`;
+            rangeEl.textContent = `${metrics.start} al ${metrics.end} • ${membersLabel}`;
+        }
 
-        (data || []).forEach((p) => {
-            const startTrophies = Number.isFinite(Number(p.start_trophies)) ? Number(p.start_trophies) : 0;
-            const endTrophies = Number.isFinite(Number(p.end_trophies)) ? Number(p.end_trophies) : startTrophies;
-            const gain = endTrophies - startTrophies;
-            historyMap.set(normalizeTag(p.player_tag), {
-                player_tag: p.player_tag,
-                player_name: p.player_name,
-                gain,
-                hasRecord: true
-            });
+        this.renderClimbBar(metrics);
+        this.renderMvpCards(metrics.mvpPlayers);
+        this.renderMembersTable(metrics.restOfMembers, metrics.threshold, metrics.mvpPlayers.length);
+    }
+
+    renderClimbBar(metrics) {
+        const { netGain, activeCount, totalCount, threshold, periodLabel } = metrics;
+
+        const netGainEl = document.getElementById('cr-net-gain');
+        const metaChipEl = document.getElementById('cr-meta-chip');
+        const activityChipEl = document.getElementById('cr-activity-chip');
+        const periodBadgeEl = document.getElementById('cr-period-badge');
+        const barFillEl = document.getElementById('cr-bar-fill');
+        const barTextEl = document.getElementById('cr-bar-text');
+
+        const barScale = netGain === 0 ? 0 : 1;
+        let barLabel = 'Sin variación neta (0 copas)';
+        let badgeClass = 'badge badge-senior pr-goal-chip';
+
+        if (netGain > 0) {
+            badgeClass = 'badge badge-senior pr-goal-chip is-complete';
+            barLabel = `Subida neta del clan: ${formatSignedNumber(netGain)} copas`;
+        } else if (netGain < 0) {
+            badgeClass = 'badge badge-senior pr-goal-chip is-negative';
+            barLabel = `Descenso neto del clan: ${formatSignedNumber(netGain)} copas`;
+        }
+
+        if (netGainEl) {
+            netGainEl.textContent = `${formatSignedNumber(netGain)} Copas`;
+            netGainEl.className = `pr-climb-value ${getGainClass(netGain)}`;
+        }
+
+        if (metaChipEl) {
+            metaChipEl.textContent = threshold !== null ? `Meta: +${formatNumber(threshold)}` : 'Modo: Global';
+        }
+
+        if (activityChipEl) {
+            activityChipEl.textContent = `Activos: ${activeCount} / ${totalCount}`;
+        }
+
+        if (periodBadgeEl) {
+            periodBadgeEl.textContent = periodLabel;
+            periodBadgeEl.className = badgeClass;
+        }
+
+        if (barFillEl) {
+            barFillEl.classList.remove('is-positive', 'is-negative', 'is-neutral');
+            if (netGain > 0) barFillEl.classList.add('is-positive');
+            else if (netGain < 0) barFillEl.classList.add('is-negative');
+            else barFillEl.classList.add('is-neutral');
+
+            this.resetClimbBar();
+            if (barScale > 0) {
+                this.climbBarRafId = requestAnimationFrame(() => {
+                    this.climbBarRafId = requestAnimationFrame(() => {
+                        this.climbBarRafId = null;
+                        barFillEl.style.setProperty('--climb-scale', '1');
+                    });
+                });
+            }
+        }
+
+        if (barTextEl) barTextEl.textContent = barLabel;
+    }
+
+    renderMvpCards(players) {
+        const gridEl = document.getElementById('cr-mvp-grid');
+        const countEl = document.getElementById('cr-mvp-count');
+        const template = document.getElementById('cr-mvp-card-template');
+        if (!gridEl || !template) return;
+
+        gridEl.textContent = '';
+
+        if (countEl) {
+            countEl.textContent = players.length === 1 ? '1 jugador' : `${players.length} jugadores`;
+        }
+
+        if (players.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'cr-empty-box';
+            empty.textContent = 'Ningún jugador alcanzó el aporte mínimo de MVP.';
+            gridEl.appendChild(empty);
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        players.forEach((p, idx) => {
+            const clone = template.content.cloneNode(true);
+            const card = clone.querySelector('.cr-mvp-card');
+            if (idx === 0 && card) card.classList.add('is-leader');
+            clone.querySelector('.cr-mvp-rank').textContent = `#${idx + 1}`;
+            clone.querySelector('.cr-mvp-gain').textContent = formatSignedNumber(p.gain);
+            clone.querySelector('.cr-mvp-name').textContent = p.player_name;
+            clone.querySelector('.cr-mvp-tag').textContent = p.player_tag;
+            frag.appendChild(clone);
         });
 
-        const membersArray = Array.isArray(fullMemberList) ? fullMemberList : [];
+        gridEl.appendChild(frag);
+    }
 
-        membersArray.forEach((m) => {
-            const tagKey = normalizeTag(m.tag || m.player_tag);
-            const record = historyMap.get(tagKey);
-            if (record) {
-                netGain += record.gain;
-                if (record.gain !== 0) activeWithVariationCount++;
-                const isRisk = threshold !== null ? record.gain < threshold : record.gain <= 0;
-                if (isRisk) riskCount++;
-                mvpList.push({ ...record, isRisk });
+    renderMembersTable(players, threshold, rankOffset = 0) {
+        const tbody = document.getElementById('cr-members-list');
+        const countEl = document.getElementById('cr-members-count');
+        const template = document.getElementById('cr-member-row-template');
+        if (!tbody || !template) return;
+
+        tbody.textContent = '';
+
+        if (countEl) {
+            countEl.textContent = players.length === 1 ? '1 miembro' : `${players.length} miembros`;
+        }
+
+        if (players.length === 0) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 4;
+            td.className = 'cr-empty-row';
+            td.textContent = 'No hay más miembros que mostrar.';
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        players.forEach((p, idx) => {
+            const clone = template.content.cloneNode(true);
+            clone.querySelector('.cr-td-rank').textContent = `#${idx + rankOffset + 1}`;
+            clone.querySelector('.cr-td-player').textContent = p.player_name;
+            clone.querySelector('.cr-td-tag').textContent = p.player_tag;
+
+            const gainEl = clone.querySelector('.cr-td-gain');
+            gainEl.textContent = '';
+            const valSpan = document.createElement('span');
+
+            if (p.hasRecord === false) {
+                valSpan.className = 'gain-neutral';
+                valSpan.textContent = 'Sin registro';
             } else {
-                if (threshold !== null) riskCount++;
-                mvpList.push({
-                    player_tag: m.tag || m.player_tag,
-                    player_name: m.name || m.player_name,
-                    gain: 0,
-                    isRisk: true,
-                    hasRecord: false
-                });
+                if (threshold !== null) {
+                    valSpan.className = p.gain < threshold ? 'gain-risk' : 'gain-good';
+                } else {
+                    valSpan.className = getGainClass(p.gain);
+                }
+                valSpan.textContent = formatSignedNumber(p.gain);
             }
+
+            gainEl.appendChild(valSpan);
+            frag.appendChild(clone);
         });
 
-        if (membersArray.length === 0) {
-            historyMap.forEach((record) => {
-                netGain += record.gain;
-                if (record.gain !== 0) activeWithVariationCount++;
-                const isRisk = threshold !== null ? record.gain < threshold : record.gain <= 0;
-                if (isRisk) riskCount++;
-                mvpList.push({ ...record, isRisk });
-            });
-        }
-
-        mvpList.sort((a, b) => b.gain - a.gain);
-
-        const netGainEl = document.getElementById('report-net-gain');
-        netGainEl.textContent = `${formatSignedNumber(netGain)} Copas`;
-        netGainEl.className = netGain >= 0 ? 'gain-good' : 'gain-risk';
-
-        const totalCount = membersArray.length > 0 ? membersArray.length : (data || []).length;
-        const activeCount = historyMap.size;
-        const activeMembersEl = document.getElementById('report-active-members');
-        activeMembersEl.textContent = `${activeCount} / ${totalCount} Miembros`;
-        activeMembersEl.title = `${activeCount} con registro histórico (${activeWithVariationCount} con variación de copas)`;
-
-        const riskMembersEl = document.getElementById('report-risk-members');
-        riskMembersEl.textContent = reportType === 'global' ? 'N/A' : `${riskCount} Jugadores`;
-
-        const qualifyingMvps = mvpList.filter((p) => p.hasRecord && (threshold !== null ? p.gain >= threshold : p.gain > 0));
-        const mvpPlayers = qualifyingMvps.slice(0, 5);
-        const mvpTags = new Set(mvpPlayers.map((p) => normalizeTag(p.player_tag)));
-        const restOfMembers = mvpList.filter((p) => !mvpTags.has(normalizeTag(p.player_tag)));
-
-        const mvpContainer = document.getElementById('report-mvp-list');
-        const mvpTemplate = document.getElementById('report-mvp-template');
-        mvpContainer.textContent = '';
-
-        if (mvpTemplate) {
-            const mvpFragment = document.createDocumentFragment();
-            if (mvpPlayers.length === 0) {
-                const tr = document.createElement('tr');
-                const td = document.createElement('td');
-                td.colSpan = 2;
-                td.className = 'text-center report-empty-cell';
-                td.textContent = 'Ningún jugador alcanzó el aporte mínimo de MVP.';
-                tr.appendChild(td);
-                mvpFragment.appendChild(tr);
-            } else {
-                mvpPlayers.forEach((p, i) => {
-                    const clone = mvpTemplate.content.cloneNode(true);
-                    clone.querySelector('.mvp-name').textContent = `#${i + 1} ${p.player_name}`;
-                    clone.querySelector('.mvp-gain').textContent = formatSignedNumber(p.gain);
-                    mvpFragment.appendChild(clone);
-                });
-            }
-            mvpContainer.appendChild(mvpFragment);
-        }
-
-        const inactiveContainer = document.getElementById('report-inactive-list');
-        const inactiveTemplate = document.getElementById('report-inactive-template');
-        inactiveContainer.textContent = '';
-
-        if (inactiveTemplate) {
-            const inactiveFragment = document.createDocumentFragment();
-            if (restOfMembers.length === 0) {
-                const tr = document.createElement('tr');
-                const td = document.createElement('td');
-                td.colSpan = 3;
-                td.className = 'text-center report-empty-cell';
-                td.textContent = 'No hay más miembros que mostrar.';
-                tr.appendChild(td);
-                inactiveFragment.appendChild(tr);
-            } else {
-                restOfMembers.forEach((p, i) => {
-                    const clone = inactiveTemplate.content.cloneNode(true);
-                    const rankNum = i + mvpPlayers.length + 1;
-                    clone.querySelector('.inactive-name').textContent = `#${rankNum} ${p.player_name}`;
-                    clone.querySelector('.inactive-tag').textContent = p.player_tag;
-
-                    const gainEl = clone.querySelector('.inactive-gain');
-                    gainEl.textContent = '';
-                    const valSpan = document.createElement('span');
-
-                    if (p.hasRecord === false) {
-                        valSpan.className = 'gain-neutral';
-                        valSpan.textContent = 'Sin registro';
-                    } else {
-                        if (threshold !== null) {
-                            valSpan.className = p.gain < threshold ? 'gain-risk' : 'gain-good';
-                        } else {
-                            valSpan.className = p.gain > 0 ? 'gain-good' : (p.gain < 0 ? 'gain-risk' : 'gain-neutral');
-                        }
-                        valSpan.textContent = formatSignedNumber(p.gain);
-                    }
-                    gainEl.appendChild(valSpan);
-                    inactiveFragment.appendChild(clone);
-                });
-            }
-            inactiveContainer.appendChild(inactiveFragment);
-        }
+        tbody.appendChild(frag);
     }
 
     async downloadPDF() {
