@@ -238,177 +238,234 @@ export class ReportManager {
         if (btnDownload) btnDownload.onclick = () => this.downloadPDF();
     }
 
-    async loadDates() {
-        const dateSelect = document.getElementById('report-date-select');
-        const btnGenerate = document.getElementById('btn-generate-report');
-        if (!dateSelect) return;
+    async openModal() {
+        const modal = document.getElementById('report-modal');
+        if (!modal) return;
 
-        if (this.isLoadingDates) return;
-        this.isLoadingDates = true;
+        this.clearError();
+        this.calendar.close();
+        this.syncClanHeader();
+        this.syncFilterButtons();
+        modal.classList.remove('hidden');
+        document.body.classList.add('modal-open');
 
-        if (btnGenerate) btnGenerate.disabled = true;
-        dateSelect.textContent = '';
-        const loadingOption = document.createElement('option');
-        loadingOption.value = '';
-        loadingOption.textContent = 'Cargando fechas...';
-        dateSelect.appendChild(loadingOption);
-
-        try {
-            const dates = await HistoryService.getAvailableDates(this.clanTag);
-            const uniqueDates = [...new Set((dates || []).filter(Boolean))];
-            this.availableDates = uniqueDates.sort().reverse();
-            this.populateDateSelect();
-        } catch (e) {
-            console.error(e);
-            dateSelect.textContent = '';
-            const option = document.createElement('option');
-            option.value = '';
-            option.textContent = 'Error cargando fechas';
-            dateSelect.appendChild(option);
-            if (btnGenerate) btnGenerate.disabled = true;
-            this.showError('No se pudieron cargar las fechas disponibles para este clan.');
-        } finally {
-            this.isLoadingDates = false;
+        if (!this.hasLoadedIndex) {
+            const loaded = await this.loadHistoryIndex();
+            if (!loaded || !this.isOpen()) return;
         }
-    }
 
-    populateDateSelect() {
-        const type = document.getElementById('report-type-select').value;
-        const select = document.getElementById('report-date-select');
-        const btnGenerate = document.getElementById('btn-generate-report');
-        select.textContent = '';
-
-        if (this.availableDates.length === 0) {
-            const option = document.createElement('option');
-            option.value = '';
-            option.textContent = this.isLoadingDates ? 'Cargando fechas...' : 'No hay datos disponibles';
-            select.appendChild(option);
-            if (btnGenerate) btnGenerate.disabled = true;
+        if (this.currentMetrics && this.isMatchingSelection(this.currentMetrics)) {
+            this.renderMetrics(this.currentMetrics);
             return;
         }
 
-        if (btnGenerate) btnGenerate.disabled = false;
+        await this.loadCurrentSelection();
+    }
 
-        if (type === 'weekly') {
-            let i = 0;
-            let currentOptgroup = null;
-            let currentGroupLabel = '';
-            let weeksCount = 0;
+    isMatchingSelection(metrics) {
+        if (!metrics || metrics.period !== this.currentPeriod) return false;
+        const range = resolveClanSelectionRange({
+            period: this.currentPeriod,
+            selectedWeekKey: this.selectedWeekKey,
+            selectedMonthKey: this.selectedMonthKey,
+            availableWeeks: this.availableWeeks,
+            availableMonths: this.availableMonths,
+            globalRange: this.globalRange
+        });
+        return Boolean(range && range.start === metrics.start && range.end === metrics.end);
+    }
 
-            while (i < this.availableDates.length && weeksCount < 24) {
-                const newerDate = this.availableDates[i];
-                const targetDateObj = new Date(`${newerDate}T00:00:00Z`);
-                targetDateObj.setUTCDate(targetDateObj.getUTCDate() - 7);
-                const targetOlderDateStr = targetDateObj.toISOString().split('T')[0];
+    switchPeriod(nextPeriod) {
+        this.currentPeriod = nextPeriod;
+        this.calendar.close();
+        this.syncFilterButtons();
+        this.loadCurrentSelection();
+    }
 
-                let olderDate = this.availableDates[this.availableDates.length - 1];
-                for (let j = i; j < this.availableDates.length; j++) {
-                    if (this.availableDates[j] <= targetOlderDateStr) {
-                        olderDate = this.availableDates[j];
-                        break;
-                    }
-                }
+    setLoadingState(isLoading) {
+        const loadingEl = document.getElementById('report-loading');
+        const stageEl = document.getElementById('cr-report-stage');
+        const pdfBtn = document.getElementById('btn-download-pdf');
 
-                const [yearStr, monthStr] = newerDate.split('-');
-                const groupLabel = `${MONTH_NAMES[parseInt(monthStr, 10) - 1]} ${yearStr}`;
-
-                if (groupLabel !== currentGroupLabel) {
-                    currentGroupLabel = groupLabel;
-                    currentOptgroup = document.createElement('optgroup');
-                    currentOptgroup.label = groupLabel;
-                    select.appendChild(currentOptgroup);
-                }
-
-                const option = document.createElement('option');
-                option.value = `${olderDate}|${newerDate}`;
-                option.textContent = `${olderDate} al ${newerDate}`;
-                currentOptgroup.appendChild(option);
-                weeksCount++;
-
-                let nextI = i + 1;
-                while (nextI < this.availableDates.length && this.availableDates[nextI] > targetOlderDateStr) {
-                    nextI++;
-                }
-                if (nextI === i) nextI++;
-                i = nextI;
-            }
-        } else if (type === 'monthly') {
-            const months = new Set();
-            this.availableDates.forEach((d) => {
-                months.add(d.substring(0, 7));
-            });
-
-            let currentOptgroup = null;
-            let currentYearLabel = '';
-            let monthsCount = 0;
-
-            for (const monthStr of months) {
-                if (monthsCount >= 12) break;
-
-                const datesInMonth = this.availableDates.filter((d) => d.startsWith(monthStr));
-                const newerDate = datesInMonth[0];
-                const olderDate = datesInMonth[datesInMonth.length - 1];
-
-                const [year, monthNum] = monthStr.split('-');
-                if (year !== currentYearLabel) {
-                    currentYearLabel = year;
-                    currentOptgroup = document.createElement('optgroup');
-                    currentOptgroup.label = `Año ${year}`;
-                    select.appendChild(currentOptgroup);
-                }
-
-                const option = document.createElement('option');
-                option.value = `${olderDate}|${newerDate}`;
-                option.textContent = `${MONTH_NAMES[parseInt(monthNum, 10) - 1]} (${olderDate.slice(5)} al ${newerDate.slice(5)})`;
-                currentOptgroup.appendChild(option);
-                monthsCount++;
-            }
-        } else if (type === 'global') {
-            const olderDate = this.availableDates[this.availableDates.length - 1];
-            const newerDate = this.availableDates[0];
-            const option = document.createElement('option');
-            option.value = `${olderDate}|${newerDate}`;
-            option.textContent = `Todo el historial (${olderDate} al ${newerDate})`;
-            select.appendChild(option);
+        if (loadingEl) loadingEl.classList.toggle('hidden', !isLoading);
+        if (isLoading) {
+            if (stageEl) stageEl.classList.add('hidden');
+            if (pdfBtn) pdfBtn.classList.add('hidden');
         }
     }
 
-    async generateReport() {
-        const val = document.getElementById('report-date-select').value;
-        if (!val) return;
-        const [start, end] = val.split('|');
+    showEmptyState(show) {
+        const emptyEl = document.getElementById('report-empty');
+        const bodyEl = document.getElementById('cr-report-body');
+        const pdfBtn = document.getElementById('btn-download-pdf');
 
-        const btnGenerate = document.getElementById('btn-generate-report');
-        if (btnGenerate) btnGenerate.disabled = true;
+        if (emptyEl) emptyEl.classList.toggle('hidden', !show);
+        if (bodyEl) bodyEl.classList.toggle('hidden', show);
+        if (show) {
+            if (pdfBtn) pdfBtn.classList.add('hidden');
+            this.resetClimbBar();
+        }
+    }
 
+    applyReportData(data, members, selection) {
+        const metrics = buildClanReportMetrics({
+            reportRows: data,
+            fullMemberList: members,
+            period: this.currentPeriod,
+            start: selection.start,
+            end: selection.end,
+            periodLabel: selection.periodLabel
+        });
+        this.currentMetrics = metrics;
+        this.setLoadingState(false);
+        this.renderMetrics(metrics);
+    }
+
+    async loadHistoryIndex() {
+        if (this.isLoadingIndex) return false;
+        this.isLoadingIndex = true;
+        this.showEmptyState(false);
+        this.setLoadingState(true);
+
+        const rangeEl = document.getElementById('cr-period-range');
+        if (rangeEl) rangeEl.textContent = 'Cargando fechas...';
+
+        if (this.indexAbortController) {
+            this.indexAbortController.abort();
+        }
+        const controller = new AbortController();
+        this.indexAbortController = controller;
+        const requestTag = normalizeTag(this.clanTag);
+
+        try {
+            let dailyEntries = [];
+
+            try {
+                const rawHistory = await HistoryService.getHistory('clan', this.clanTag, 9999, { signal: controller.signal });
+                if (this.indexAbortController !== controller || normalizeTag(this.clanTag) !== requestTag) {
+                    return false;
+                }
+                dailyEntries = normalizeClanHistoryToDays(rawHistory);
+            } catch (err) {
+                if (err.name === 'AbortError') return false;
+            }
+
+            if (dailyEntries.length === 0) {
+                const dates = await HistoryService.getAvailableDates(this.clanTag);
+                if (this.indexAbortController !== controller || normalizeTag(this.clanTag) !== requestTag) {
+                    return false;
+                }
+                dailyEntries = normalizeClanDatesFallback(dates);
+            }
+
+            const indexed = indexClanDailyEntries(dailyEntries);
+            this.daySet = indexed.daySet;
+            this.availableWeeks = indexed.availableWeeks;
+            this.availableMonths = indexed.availableMonths;
+            this.globalRange = indexed.globalRange;
+            this.hasLoadedIndex = true;
+            this.syncDefaultSelections();
+
+            if (dailyEntries.length === 0) {
+                this.setLoadingState(false);
+                this.showEmptyState(true);
+                return false;
+            }
+
+            if (this.calendar.isOpen()) {
+                this.calendar.render();
+            }
+
+            return true;
+        } catch (err) {
+            if (err.name === 'AbortError') return false;
+            this.setLoadingState(false);
+            this.showError('No se pudieron cargar las fechas disponibles para este clan.');
+            return false;
+        } finally {
+            if (this.indexAbortController === controller) {
+                this.indexAbortController = null;
+                this.isLoadingIndex = false;
+            }
+        }
+    }
+
+    async loadCurrentSelection() {
+        if (!this.hasLoadedIndex) {
+            const loaded = await this.loadHistoryIndex();
+            if (!loaded) return;
+        }
+
+        const selection = resolveClanSelectionRange({
+            period: this.currentPeriod,
+            selectedWeekKey: this.selectedWeekKey,
+            selectedMonthKey: this.selectedMonthKey,
+            availableWeeks: this.availableWeeks,
+            availableMonths: this.availableMonths,
+            globalRange: this.globalRange
+        });
+
+        if (!selection) {
+            this.setLoadingState(false);
+            this.showEmptyState(true);
+            return;
+        }
+
+        this.showEmptyState(false);
         this.clearError();
-        document.getElementById('report-loading').classList.remove('hidden');
-        document.getElementById('report-preview-container').classList.add('hidden');
-        document.getElementById('btn-download-pdf').classList.add('hidden');
+
+        const cleanTag = normalizeTag(this.clanTag);
+        const cacheKey = `${cleanTag}|${selection.start}|${selection.end}`;
+        const cached = this.reportCache.get(cacheKey);
+
+        if (cached) {
+            this.applyReportData(cached.data, cached.members, selection);
+            return;
+        }
+
+        this.activeReportRequestId++;
+        const requestId = this.activeReportRequestId;
+
+        if (this.reportAbortController) {
+            this.reportAbortController.abort();
+        }
+        const controller = new AbortController();
+        this.reportAbortController = controller;
+
+        this.setLoadingState(true);
+        const rangeEl = document.getElementById('cr-period-range');
+        if (rangeEl) rangeEl.textContent = `${selection.start} al ${selection.end}`;
 
         try {
             const clanData = (typeof this.getClanDataFn === 'function') ? this.getClanDataFn() : null;
             let members = clanData?.members || clanData?.memberList || [];
 
             if (!members || members.length === 0) {
-                const fetchedClan = await ClanService.getClanData(this.clanTag);
+                const fetchedClan = await ClanService.getClanData(this.clanTag, { signal: controller.signal });
                 members = fetchedClan.members || fetchedClan.memberList || [];
             }
 
+            if (requestId !== this.activeReportRequestId) return;
+
             if (!members || members.length === 0) {
-                throw new Error('No se pudieron obtener los miembros del clan actual.');
+                throw new Error('EMPTY_MEMBERS');
             }
 
             const tags = members.map((m) => m.tag || m.player_tag).filter(Boolean);
-            const data = await HistoryService.getReport(start, end, tags);
+            const data = await HistoryService.getReport(selection.start, selection.end, tags, { signal: controller.signal });
 
-            this.renderReport(data, start, end, members);
-        } catch (e) {
-            console.error(e);
-            this.showError(`Error al generar informe: ${e.message}`);
+            if (requestId !== this.activeReportRequestId) return;
+
+            this.reportCache.set(cacheKey, { data, members });
+            this.applyReportData(data, members, selection);
+        } catch (err) {
+            if (err.name === 'AbortError' || requestId !== this.activeReportRequestId) return;
+            this.setLoadingState(false);
+            this.showError('No se pudo generar el informe. Inténtalo de nuevo.');
         } finally {
-            document.getElementById('report-loading').classList.add('hidden');
-            if (btnGenerate) btnGenerate.disabled = false;
+            if (this.reportAbortController === controller) {
+                this.reportAbortController = null;
+            }
         }
     }
 
