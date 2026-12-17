@@ -1,21 +1,114 @@
 import { ClanService } from '../../../core/services/clan.service.js?v=2.2.0';
-import { HistoryService } from '../../../core/services/history.service.js?v=2.2.0';
+import { HistoryService } from '../../../core/services/history.service.js?v=2.3.0';
 import {
-    MONTH_NAMES,
+    formatNumber,
     formatSignedNumber,
     getLocalDateString,
     normalizeTag
 } from '../../../shared/utils/formatters.js?v=2.2.0';
-import { exportElementToPdf } from '../../../shared/utils/pdf-export.js?v=2.2.0';
+import { exportElementToPdf } from '../../../shared/utils/pdf-export.js?v=2.4.0';
+import { getGainClass } from '../../../player-report/models/player-report.model.js?v=2.4.6';
+import { PlayerCalendar } from '../../../player-report/components/player-calendar/player-calendar.js?v=2.4.6';
+import {
+    buildClanReportMetrics,
+    indexClanDailyEntries,
+    normalizeClanDatesFallback,
+    normalizeClanHistoryToDays,
+    resolveClanSelectionRange
+} from '../../models/clan-report.model.js?v=2.4.6';
 
 export class ReportManager {
     constructor(getClanDataFn = null, clanTag = 'UPYY88GY', clanName = 'TeamRoyale') {
         this.getClanDataFn = getClanDataFn;
         this.clanTag = clanTag;
         this.clanName = clanName;
-        this.availableDates = [];
-        this.isLoadingDates = false;
+        this.currentPeriod = 'week';
+        this.selectedWeekKey = null;
+        this.selectedMonthKey = null;
+        this.daySet = new Set();
+        this.availableWeeks = new Map();
+        this.availableMonths = new Map();
+        this.globalRange = null;
+        this.hasLoadedIndex = false;
+        this.isLoadingIndex = false;
+        this.reportCache = new Map();
+        this.currentMetrics = null;
+        this.climbBarRafId = null;
+        this.activeReportRequestId = 0;
+        this.reportAbortController = null;
+        this.indexAbortController = null;
+
+        this.calendar = new PlayerCalendar({
+            prefix: 'cr',
+            getState: () => ({
+                period: this.currentPeriod,
+                selectedWeekKey: this.selectedWeekKey,
+                selectedMonthKey: this.selectedMonthKey,
+                daySet: this.daySet,
+                availableWeeks: this.availableWeeks,
+                availableMonths: this.availableMonths
+            }),
+            onSelectMonth: (monthKey) => {
+                this.selectedMonthKey = monthKey;
+                this.syncFilterButtons();
+                this.loadCurrentSelection();
+            },
+            onSelectWeek: (weekKey) => {
+                this.selectedWeekKey = weekKey;
+                this.syncFilterButtons();
+                this.loadCurrentSelection();
+            }
+        });
+
         this.setupUI();
+    }
+
+    isOpen() {
+        const modal = document.getElementById('report-modal');
+        return Boolean(modal && !modal.classList.contains('hidden'));
+    }
+
+    isCalendarOpen() {
+        return this.calendar.isOpen();
+    }
+
+    closeCalendar() {
+        this.calendar.close();
+    }
+
+    getResolvedClanName() {
+        const clanData = (typeof this.getClanDataFn === 'function') ? this.getClanDataFn() : null;
+        return clanData?.name || this.clanName || 'Clan';
+    }
+
+    getResolvedClanTag() {
+        const clanData = (typeof this.getClanDataFn === 'function') ? this.getClanDataFn() : null;
+        const raw = clanData?.tag || this.clanTag || '';
+        const clean = normalizeTag(raw);
+        return clean ? `#${clean}` : '';
+    }
+
+    abortPending() {
+        if (this.reportAbortController) {
+            this.reportAbortController.abort();
+            this.reportAbortController = null;
+        }
+        if (this.indexAbortController) {
+            this.indexAbortController.abort();
+            this.indexAbortController = null;
+        }
+        this.isLoadingIndex = false;
+    }
+
+    resetClimbBar() {
+        if (this.climbBarRafId !== null) {
+            cancelAnimationFrame(this.climbBarRafId);
+            this.climbBarRafId = null;
+        }
+        const barFillEl = document.getElementById('cr-bar-fill');
+        if (barFillEl) {
+            barFillEl.style.setProperty('--climb-scale', '0');
+        }
     }
 
     setClan(clanTag, clanName = 'TeamRoyale') {
@@ -24,9 +117,21 @@ export class ReportManager {
         this.clanTag = clanTag;
         this.clanName = clanName;
         if (normalizedNew !== normalizedOld) {
-            this.availableDates = [];
+            this.abortPending();
+            this.activeReportRequestId++;
+            this.daySet = new Set();
+            this.availableWeeks = new Map();
+            this.availableMonths = new Map();
+            this.globalRange = null;
+            this.selectedWeekKey = null;
+            this.selectedMonthKey = null;
+            this.hasLoadedIndex = false;
+            this.currentMetrics = null;
+            this.reportCache.clear();
+            this.calendar.reset();
+            this.resetClimbBar();
             this.clearError();
-            document.getElementById('report-preview-container')?.classList.add('hidden');
+            document.getElementById('cr-report-stage')?.classList.add('hidden');
             document.getElementById('btn-download-pdf')?.classList.add('hidden');
         }
     }
@@ -45,9 +150,39 @@ export class ReportManager {
         errorEl.classList.add('hidden');
     }
 
+    syncClanHeader() {
+        const nameEl = document.getElementById('cr-clan-name');
+        const tagEl = document.getElementById('cr-clan-tag');
+        if (nameEl) nameEl.textContent = this.getResolvedClanName();
+        if (tagEl) tagEl.textContent = this.getResolvedClanTag();
+    }
+
+    syncFilterButtons() {
+        document.querySelectorAll('#cr-period-filters button').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.period === this.currentPeriod);
+        });
+    }
+
+    syncDefaultSelections() {
+        const weekKeys = [...this.availableWeeks.keys()];
+        if (weekKeys.length > 0 && (!this.selectedWeekKey || !this.availableWeeks.has(this.selectedWeekKey))) {
+            this.selectedWeekKey = weekKeys[weekKeys.length - 1];
+        }
+
+        const monthKeys = [...this.availableMonths.keys()];
+        if (monthKeys.length > 0 && (!this.selectedMonthKey || !this.availableMonths.has(this.selectedMonthKey))) {
+            this.selectedMonthKey = monthKeys[monthKeys.length - 1];
+        }
+    }
+
     closeModal() {
         const modal = document.getElementById('report-modal');
         if (!modal || modal.classList.contains('hidden')) return;
+        this.calendar.close();
+        this.clearError();
+        this.abortPending();
+        this.activeReportRequestId++;
+        this.resetClimbBar();
         modal.classList.add('hidden');
         document.body.classList.remove('modal-open');
     }
@@ -56,50 +191,50 @@ export class ReportManager {
         const btnOpen = document.getElementById('btn-report');
         const modal = document.getElementById('report-modal');
         const btnClose = document.getElementById('close-report');
-        const typeSelect = document.getElementById('report-type-select');
-        const dateSelect = document.getElementById('report-date-select');
-        const btnGenerate = document.getElementById('btn-generate-report');
         const btnDownload = document.getElementById('btn-download-pdf');
+        const periodButtons = document.querySelectorAll('#cr-period-filters button');
 
         if (!btnOpen || !modal) return;
 
-        btnOpen.onclick = () => {
-            this.clearError();
-            modal.classList.remove('hidden');
-            document.body.classList.add('modal-open');
-            if (this.availableDates.length === 0 && !this.isLoadingDates) {
-                this.loadDates();
-            }
-        };
+        btnOpen.onclick = () => this.openModal();
 
         if (btnClose) btnClose.onclick = () => this.closeModal();
 
         modal.onclick = (e) => {
-            if (e.target === modal) this.closeModal();
+            if (e.target === modal) {
+                this.closeModal();
+                return;
+            }
+            if (this.calendar.isOpen()) {
+                const insidePopover = this.calendar.containsTarget(e.target);
+                const onPeriodBtn = e.target.closest && e.target.closest('#cr-period-filters');
+                if (!insidePopover && !onPeriodBtn) {
+                    this.calendar.close();
+                }
+            }
         };
 
-        if (typeSelect) {
-            typeSelect.onchange = () => {
-                this.clearError();
-                document.getElementById('report-preview-container')?.classList.add('hidden');
-                document.getElementById('btn-download-pdf')?.classList.add('hidden');
-                if (this.availableDates.length === 0 && !this.isLoadingDates) {
-                    this.loadDates();
-                } else {
-                    this.populateDateSelect();
+        periodButtons.forEach((btn) => {
+            btn.onclick = () => {
+                const nextPeriod = btn.dataset.period;
+                if (!nextPeriod) return;
+                if (nextPeriod === 'all') {
+                    if (this.currentPeriod === 'all') {
+                        this.calendar.close();
+                        return;
+                    }
+                    this.switchPeriod('all');
+                    return;
                 }
+                if (nextPeriod === this.currentPeriod) {
+                    this.calendar.toggle();
+                    return;
+                }
+                this.switchPeriod(nextPeriod);
+                this.calendar.open();
             };
-        }
+        });
 
-        if (dateSelect) {
-            dateSelect.onchange = () => {
-                this.clearError();
-                document.getElementById('report-preview-container')?.classList.add('hidden');
-                document.getElementById('btn-download-pdf')?.classList.add('hidden');
-            };
-        }
-
-        if (btnGenerate) btnGenerate.onclick = () => this.generateReport();
         if (btnDownload) btnDownload.onclick = () => this.downloadPDF();
     }
 
