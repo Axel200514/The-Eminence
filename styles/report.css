@@ -205,157 +205,165 @@
     border-radius: 10px;
 }
 
-
-.report-table {
+.cr-table-wrap {
     width: 100%;
-    border-collapse: collapse;
-    margin-top: 8px;
-    font-size: 0.8rem;
-    table-layout: fixed;
-    border-radius: var(--radius-sm);
+    overflow-x: auto;
+    border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(10, 10, 15, 0.42);
 }
 
-.report-table th,
-.report-table td {
-    padding: 8px 12px;
-    border: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+.cr-members-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+    table-layout: fixed;
+}
+
+.cr-members-table th,
+.cr-members-table td {
+    padding: 9px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     vertical-align: middle;
-    line-height: 1.6;
     white-space: nowrap;
 }
 
-.report-table th {
-    background: var(--bg-tertiary);
+.cr-members-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.cr-members-table th {
+    background: rgba(255, 255, 255, 0.04);
     color: var(--text-muted);
     font-size: 0.7rem;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     font-weight: 700;
 }
 
-.report-table td {
-    color: var(--text-main);
-    background: rgba(20, 21, 31, 0.5);
+.cr-th-rank,
+.cr-td-rank {
+    width: 58px;
+    text-align: center;
+    color: var(--text-muted);
+    font-weight: 700;
+    font-family: monospace;
 }
 
-.report-table tbody tr:hover td {
-    background: rgba(255, 255, 255, 0.03);
-}
-
-.report-table .th-player,
-.report-table .inactive-name {
+.cr-th-player,
+.cr-td-player {
+    width: 44%;
     text-align: left;
-    padding-left: 18px;
-    font-weight: 600;
+    font-weight: 700;
     color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.report-table .th-tag,
-.report-table .inactive-tag {
+.cr-th-tag,
+.cr-td-tag {
+    width: 26%;
     text-align: center;
     font-family: monospace;
     color: var(--text-secondary);
-    font-size: 0.74rem;
+    font-size: 0.78rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.report-table .th-gain,
-.report-table .inactive-gain {
+.cr-th-gain,
+.cr-td-gain {
+    width: 22%;
     text-align: right;
-    padding-right: 18px;
     font-family: monospace;
+    font-size: 0.88rem;
+}
+
+.cr-empty-row {
+    padding: 20px 14px;
+    text-align: center;
+    color: var(--text-muted);
     font-size: 0.84rem;
 }
 
-.report-stat-box p.gain-good,
-.gain-good {
-    color: var(--accent-green);
-    font-weight: 800;
-}
+@media (hover: hover) {
+    .cr-mvp-card:hover {
+        border-color: rgba(0, 229, 255, 0.35);
+        background: rgba(0, 229, 255, 0.05);
+    }
 
-.report-stat-box p.gain-risk,
-.gain-risk {
-    color: var(--accent-red);
-    font-weight: 800;
-}
-
-.gain-neutral {
-    color: var(--text-muted);
-    font-weight: 800;
+    .cr-members-table tbody tr:hover td {
+        background: rgba(255, 255, 255, 0.03);
+    }
 }
 
 @media (max-width: 768px) {
-    .report-modal-container {
-        width: 95%;
-        max-width: 95%;
-        padding: 12px 10px;
-        margin: 6px auto;
+    .cr-clan-shield {
+        width: 42px;
+        height: 38px;
     }
 
-    .report-controls {
-        flex-direction: column;
-        gap: 8px;
-        align-items: stretch;
+    .clan-report-modal-content .pd-topbar {
+        align-items: center;
     }
 
-    .select-report-type,
-    .select-report-date,
-    #btn-generate-report,
-    #btn-download-pdf {
-        width: 100%;
+    .clan-report-modal-content .pd-identity-text {
+        flex: 1;
         min-width: 0;
-        box-sizing: border-box;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        overflow: hidden;
     }
 
-    .report-preview {
-        padding: 4px;
-        background: transparent;
-        border: none;
-        box-shadow: none;
+    .cr-main-panel .pd-calendar-popover {
+        left: 0;
+        right: 0;
+        top: calc(100% + 8px);
     }
 
-    .report-print-area {
-        padding: 16px 12px;
-        width: 100%;
-        max-width: 100%;
+    .cr-mvp-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
     }
 
-    .report-title { font-size: 1.1rem; }
-    .report-subtitle { font-size: 0.72rem; }
-
-    .report-stats-grid {
-        grid-template-columns: repeat(3, 1fr);
-        gap: 6px;
-        margin-top: 8px;
+    .cr-members-table {
+        font-size: 0.78rem;
     }
 
-    .report-stat-box { padding: 6px 4px; }
-    .report-stat-box h3 { font-size: 0.6rem; }
-    .report-stat-box p { font-size: 0.85rem; }
-
-    .report-section-title {
-        font-size: 0.82rem;
-        margin-top: 12px;
+    .cr-members-table th,
+    .cr-members-table td {
+        padding: 8px 10px;
     }
 
-    .report-mvp-table td { padding: 6px 12px; }
-    .report-mvp-table .mvp-name { padding-left: 12px; font-size: 0.8rem; }
-    .report-mvp-table .mvp-gain { padding-right: 12px; font-size: 0.8rem; }
+    .cr-th-rank,
+    .cr-td-rank {
+        width: 44px;
+    }
 
-    .report-table { font-size: 0.75rem; }
-    .report-table th,
-    .report-table td { padding: 6px 10px; }
-
-    .report-table .th-player,
-    .report-table .inactive-name { padding-left: 12px; }
-
-    .report-table .th-gain,
-    .report-table .inactive-gain { padding-right: 12px; }
+    .cr-th-tag,
+    .cr-td-tag {
+        font-size: 0.72rem;
+    }
 }
+
+@media (max-width: 480px) {
+    .cr-mvp-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .cr-th-tag,
+    .cr-td-tag {
+        display: none;
+    }
+
+    .cr-th-player,
+    .cr-td-player {
+        width: auto;
+    }
+
+    .cr-th-gain,
+    .cr-td-gain {
+        width: 96px;
+    }
+}
+
 
 .clan-pdf-export-mode,
 .clan-pdf-export-mode .report-modal-container,
