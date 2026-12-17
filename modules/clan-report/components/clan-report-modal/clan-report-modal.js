@@ -638,36 +638,56 @@ export class ReportManager {
 
     async downloadPDF() {
         const btn = document.getElementById('btn-download-pdf');
-        const element = document.getElementById('report-content-print');
+        const card = document.getElementById('cr-report-card');
+        if (!card || !this.currentMetrics) return;
 
-        if (!element) return;
+        this.calendar.close();
         this.clearError();
 
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Procesando...';
-        }
+        const btnText = btn?.querySelector('.btn-share-text');
+        if (btn) btn.disabled = true;
+        if (btnText) btnText.textContent = 'Generando...';
+
+        const clanName = this.getResolvedClanName();
+        const clanTag = this.getResolvedClanTag();
+        const barScale = this.currentMetrics.netGain === 0 ? 0 : 1;
+
+        const pdfClanEl = document.getElementById('cr-pdf-clan-name');
+        const pdfPeriodEl = document.getElementById('cr-pdf-period');
+        if (pdfClanEl) pdfClanEl.textContent = `${clanName} ${clanTag}`.trim();
+        if (pdfPeriodEl) pdfPeriodEl.textContent = `Auditoría del Clan • Período: ${this.currentMetrics.start} hasta ${this.currentMetrics.end}`;
 
         try {
             const cleanTag = normalizeTag(this.clanTag);
             await exportElementToPdf({
-                element,
+                element: card,
                 filename: `Informe_Clan_${cleanTag}_${getLocalDateString()}.pdf`,
+                avoidBreakSelector: '.pr-climb-box, .cr-section-header, .cr-mvp-card, .cr-members-table tr',
                 onclone: (clonedDoc) => {
-                    const reportModal = clonedDoc.getElementById('report-modal');
-                    if (reportModal) {
-                        reportModal.classList.add('clan-pdf-export-mode');
+                    const modalContent = clonedDoc.querySelector('.clan-report-modal-content');
+                    if (modalContent) {
+                        modalContent.classList.add('pdf-export-modal-content');
+                    }
+
+                    const pdfHeader = clonedDoc.getElementById('cr-pdf-header');
+                    if (pdfHeader) pdfHeader.classList.remove('hidden');
+
+                    const clonedCard = clonedDoc.getElementById('cr-report-card');
+                    if (clonedCard) {
+                        clonedCard.classList.add('pdf-export-mode');
+                    }
+
+                    const clonedFill = clonedDoc.getElementById('cr-bar-fill');
+                    if (clonedFill && barScale > 0) {
+                        clonedFill.classList.add('pdf-fill-full');
                     }
                 }
             });
-        } catch (err) {
-            console.error('PDF error:', err);
-            this.showError(`Error generando PDF: ${err.message}`);
+        } catch {
+            this.showError('No se pudo generar el PDF. Inténtalo de nuevo.');
         } finally {
-            if (btn) {
-                btn.disabled = false;
-                btn.textContent = 'Descargar PDF';
-            }
+            if (btn) btn.disabled = false;
+            if (btnText) btnText.textContent = 'PDF';
         }
     }
 }
