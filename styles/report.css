@@ -364,28 +364,218 @@
     }
 }
 
-
-.clan-pdf-export-mode,
-.clan-pdf-export-mode .report-modal-container,
-.clan-pdf-export-mode .report-preview {
-    height: auto;
-    max-height: none;
-    overflow: visible;
+#cr-report-card.pdf-export-mode {
+    width: 760px;
+    max-width: 760px;
+    padding: 20px 22px;
+    font-family: var(--font-main);
+    font-style: normal;
 }
 
-.clan-pdf-export-mode .report-preview {
-    padding: 0;
-    border: none;
+#cr-report-card.pdf-export-mode * {
+    font-style: normal;
 }
 
-.clan-pdf-export-mode .report-print-area {
-    height: auto;
-    max-height: none;
-    overflow: visible;
-    width: 640px;
-    max-width: 640px;
-    margin: 0 auto;
-    padding: 22px 26px;
+#cr-report-card.pdf-export-mode .pr-pdf-header {
+    margin-bottom: 16px;
+}
+
+#cr-report-card.pdf-export-mode .report-title {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    padding-bottom: 8px;
+    margin-bottom: 6px;
+}
+
+#cr-report-card.pdf-export-mode .report-subtitle {
+    font-size: 0.92rem;
+    line-height: 1.35;
+    margin-bottom: 0;
+}
+
+#cr-report-card.pdf-export-mode .pr-climb-box {
+    padding: 16px 18px;
+    margin-bottom: 14px;
+}
+
+#cr-report-card.pdf-export-mode .pr-climb-header {
+    flex-wrap: nowrap;
+    gap: 10px;
+    margin-bottom: 13px;
+}
+
+#cr-report-card.pdf-export-mode .pd-climb-summary {
+    flex-wrap: nowrap;
+    gap: 10px;
+    min-width: 0;
+}
+
+#cr-report-card.pdf-export-mode .pr-climb-label {
+    font-size: 0.78rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+#cr-report-card.pdf-export-mode .pr-climb-value {
+    font-size: 1.5rem;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+#cr-report-card.pdf-export-mode .pd-endpoints-inline {
+    flex-wrap: nowrap;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+#cr-report-card.pdf-export-mode .pr-endpoint-chip,
+#cr-report-card.pdf-export-mode .pr-goal-chip {
+    display: inline-block;
+    line-height: 1.15;
+    padding: 4px 10px 7px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border-width: 1px;
+    border-radius: 6px;
+    box-shadow: none;
     box-sizing: border-box;
-    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+    white-space: nowrap;
+}
+
+#cr-report-card.pdf-export-mode .pr-climb-bar-track {
+    height: 36px;
+    border-radius: 9px;
+}
+
+#cr-report-card.pdf-export-mode .pr-climb-bar-text {
+    height: 100%;
+    line-height: 1.15;
+    font-size: 0.9rem;
+    padding: 0 12px 4px;
+    box-sizing: border-box;
+}
+
+#cr-report-card.pdf-export-mode .cr-main-panel {
+    min-height: 0;
+    padding: 16px 18px;
+}
+
+#cr-report-card.pdf-export-mode .pd-chart-header {
+    margin-bottom: 14px;
+}
+
+#cr-report-card.pdf-export-mode .pr-sub-title {
+    font-size: 0.94rem;
+}
+
+#cr-report-card.pdf-export-mode #cr-period-range {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+}
+
+#cr-report-card.pdf-export-mode .cr-report-stage {
+    gap: 16px;
+}
+
+#cr-report-card.pdf-export-mode .cr-section-header {
+    padding-bottom: 7px;
+}
+
+#cr-report-card.pdf-export-mode .cr-section-heading {
+    font-size: 0.9rem;
+}
+
+#cr-report-card.pdf-export-mode .cr-section-count {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+}
+
+#cr-report-card.pdf-export-mode .cr-mvp-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#cr-report-card.pdf-export-mode .cr-mvp-card {
+    padding: 12px 14px;
+    gap: 6px;
+}
+
+#cr-report-card.pdf-export-mode .cr-mvp-rank {
+    display: inline-block;
+    line-height: 1.15;
+    padding: 2px 8px 5px;
+    font-size: 0.78rem;
+    border-radius: 5px;
+    box-sizing: border-box;
+}
+
+#cr-report-card.pdf-export-mode .cr-mvp-gain {
+    font-family: var(--font-main);
+    font-variant-numeric: tabular-nums;
+    font-size: 1rem;
+    line-height: 1.2;
+}
+
+#cr-report-card.pdf-export-mode .cr-mvp-name {
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    word-break: break-word;
+    font-size: 0.98rem;
+    line-height: 1.35;
+    padding: 2px 0;
+}
+
+#cr-report-card.pdf-export-mode .cr-mvp-tag {
+    font-family: var(--font-main);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    line-height: 1.25;
+}
+
+#cr-report-card.pdf-export-mode .cr-table-wrap {
+    overflow: visible;
+}
+
+#cr-report-card.pdf-export-mode .cr-members-table {
+    font-size: 0.92rem;
+}
+
+#cr-report-card.pdf-export-mode .cr-members-table th {
+    font-size: 0.78rem;
+    padding: 10px 14px;
+    line-height: 1.3;
+    color: var(--text-secondary);
+}
+
+#cr-report-card.pdf-export-mode .cr-members-table td {
+    line-height: 1.35;
+}
+
+#cr-report-card.pdf-export-mode .cr-th-rank,
+#cr-report-card.pdf-export-mode .cr-td-rank {
+    width: 56px;
+    font-family: var(--font-main);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.88rem;
+}
+
+#cr-report-card.pdf-export-mode .cr-td-player {
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    word-break: break-word;
+    font-size: 0.94rem;
+}
+
+#cr-report-card.pdf-export-mode .cr-th-tag,
+#cr-report-card.pdf-export-mode .cr-td-tag {
+    display: table-cell;
+    font-family: var(--font-main);
+    font-size: 0.84rem;
+}
+
+#cr-report-card.pdf-export-mode .cr-td-gain {
+    font-family: var(--font-main);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.96rem;
 }
