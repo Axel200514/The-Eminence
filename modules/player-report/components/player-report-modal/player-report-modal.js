@@ -1,4 +1,4 @@
-import { ChartManager } from '../../../shared/utils/chart.js?v=2.2.1';
+import { ChartManager } from '../../../shared/utils/chart.js?v=2.2.2';
 import {
     formatNumber,
     formatSignedNumber,
@@ -7,15 +7,15 @@ import {
     sanitizeFilename,
     setAvatarImage
 } from '../../../shared/utils/formatters.js?v=2.2.0';
-import { exportElementToPdf } from '../../../shared/utils/pdf-export.js?v=2.2.0';
+import { exportElementToPdf } from '../../../shared/utils/pdf-export.js?v=2.4.0';
 import {
     MODE_TITLES,
     buildMetricsFromSelection,
     daysToPeriodType,
     getGainClass
-} from '../../models/player-report.model.js?v=2.2.0';
-import { PlayerReportService } from '../../services/player-report.service.js?v=2.2.0';
-import { PlayerCalendar } from '../player-calendar/player-calendar.js?v=2.2.0';
+} from '../../models/player-report.model.js?v=2.4.6';
+import { PlayerReportService } from '../../services/player-report.service.js?v=2.4.6';
+import { PlayerCalendar } from '../player-calendar/player-calendar.js?v=2.4.6';
 
 function isSameReport(a, b) {
     if (!a || !b) return false;
