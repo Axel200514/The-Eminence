@@ -154,6 +154,19 @@
     border-color: rgba(199, 36, 177, 0.5);
 }
 
+.btn-player-pdf:active {
+    transform: scale(0.96);
+    background: rgba(199, 36, 177, 0.34);
+    border-color: var(--accent-purple);
+    box-shadow: 0 0 12px rgba(199, 36, 177, 0.45);
+}
+
+.btn-player-pdf:focus-visible {
+    outline: 2px solid var(--accent-purple);
+    outline-offset: 2px;
+    box-shadow: 0 0 12px rgba(199, 36, 177, 0.4);
+}
+
 .pr-pdf-header {
     text-align: center;
     margin-bottom: 14px;
@@ -538,6 +551,7 @@
     .btn-player-pdf:hover {
         background: rgba(199, 36, 177, 0.28);
         border-color: var(--accent-purple);
+        box-shadow: 0 0 12px rgba(199, 36, 177, 0.42);
     }
 }
 
