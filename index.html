@@ -33,14 +33,14 @@
     <meta name="twitter:image" content="https://the-eminence.pages.dev/styles/Icons/Logo.png">
 
     <link rel="stylesheet" href="styles/variables.css?v=2.2.0">
-    <link rel="stylesheet" href="styles/reset.css?v=2.2.0">
+    <link rel="stylesheet" href="styles/reset.css?v=2.2.1">
     <link rel="stylesheet" href="styles/navbar.css?v=2.2.0">
-    <link rel="stylesheet" href="styles/cards.css?v=2.2.0">
+    <link rel="stylesheet" href="styles/cards.css?v=2.2.2">
     <link rel="stylesheet" href="styles/modals.css?v=2.2.1">
     <link rel="stylesheet" href="styles/podium.css?v=2.2.0">
-    <link rel="stylesheet" href="styles/report.css?v=2.2.0">
-    <link rel="stylesheet" href="styles/player-report.css?v=2.2.1">
-    <link rel="stylesheet" href="styles/utilities.css?v=2.2.1">
+    <link rel="stylesheet" href="styles/report.css?v=2.4.6">
+    <link rel="stylesheet" href="styles/player-report.css?v=2.4.5">
+    <link rel="stylesheet" href="styles/utilities.css?v=2.2.3">
     <link rel="stylesheet" href="styles/animations.css?v=2.2.0">
 
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous"></script>
@@ -605,93 +605,141 @@
         </div>
     </div>
 
-    <div id="report-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="report-modal-heading">
-        <div class="modal-content glass-panel report-modal-container">
-            <button type="button" id="close-report" class="modal-close" aria-label="Cerrar modal">&times;</button>
-            <div class="podium-header-banner">
-                <div>
-                    <h2 id="report-modal-heading" class="section-title text-purple margin-0">📋 INFORME DEL CLAN</h2>
+    <div id="report-modal" class="modal-overlay detail-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cr-clan-name">
+        <div class="modal-content glass-panel player-detail-modal-content clan-report-modal-content">
+            <button type="button" id="close-report" class="pd-close-btn" aria-label="Cerrar informe del clan">&times;</button>
+            <div class="pd-topbar">
+                <div class="pd-identity">
+                    <img id="cr-clan-icon" src="styles/Icons/members.webp" alt="Escudo del clan" width="44" height="44" loading="lazy" decoding="async" class="pd-player-icon cr-clan-shield">
+                    <div class="pd-identity-text">
+                        <h2 id="cr-clan-name" class="pd-player-name text-neon margin-0">The Eminence</h2>
+                        <div class="pd-identity-meta">
+                            <span id="cr-clan-tag" class="player-tag-badge">#UPYY88GY</span>
+                            <button type="button" id="btn-download-pdf" class="btn-share-compact btn-player-pdf hidden">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                <span class="btn-share-text">PDF</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div class="report-controls">
-                <select id="report-type-select" class="sort-select select-report-type" aria-label="Tipo de informe">
-                    <option value="weekly">Semanal</option>
-                    <option value="monthly">Mensual</option>
-                    <option value="global">Global (Histórico)</option>
-                </select>
-                <select id="report-date-select" class="sort-select select-report-date" aria-label="Período del informe">
-                    <option value="">Cargando fechas...</option>
-                </select>
-                <button type="button" id="btn-generate-report" class="retry-btn">Generar</button>
-                <button type="button" id="btn-download-pdf" class="retry-btn btn-export btn-pdf hidden">Descargar PDF</button>
-            </div>
-
             <div id="report-error" class="report-inline-error hidden" role="alert"></div>
-            <div id="report-loading" class="podium-loading-state hidden">Generando informe...</div>
 
-            <div id="report-preview-container" class="report-preview hidden">
-                <div id="report-content-print" class="report-print-area">
-                    <h1 id="report-title-clan" class="report-title">Auditoría del Clan</h1>
-                    <p class="report-subtitle" id="report-subtitle-print">Cargando...</p>
+            <div id="cr-report-card" class="pd-body">
+                <div id="cr-pdf-header" class="pr-pdf-header hidden">
+                    <h2 id="cr-pdf-clan-name" class="report-title margin-0"></h2>
+                    <p id="cr-pdf-period" class="report-subtitle margin-0"></p>
+                </div>
 
-                    <div class="report-stats-grid">
-                        <div class="report-stat-box box-net">
-                            <h3>Balance Neto</h3>
-                            <p id="report-net-gain">+0 Copas</p>
+                <div id="report-empty" class="pr-empty-notice hidden">
+                    Sin datos históricos suficientes para generar el informe en este período.
+                </div>
+
+                <div id="cr-report-body">
+                    <div class="pr-climb-box">
+                        <div class="pr-climb-header">
+                            <div class="pd-climb-summary">
+                                <span class="pr-climb-label">BALANCE DEL PERÍODO</span>
+                                <div id="cr-net-gain" class="pr-climb-value gain-neutral">0 Copas</div>
+                            </div>
+                            <div class="pd-endpoints-inline">
+                                <span id="cr-meta-chip" class="pr-endpoint-chip">Meta: +800</span>
+                                <span id="cr-activity-chip" class="pr-endpoint-chip">Activos: 0 / 0</span>
+                                <span id="cr-period-badge" class="badge badge-senior pr-goal-chip">Semana</span>
+                            </div>
                         </div>
-                        <div class="report-stat-box box-activity">
-                            <h3>Actividad</h3>
-                            <p id="report-active-members">0/0 Miembros</p>
-                        </div>
-                        <div class="report-stat-box box-risk">
-                            <h3 id="report-risk-title">Bajo Aporte</h3>
-                            <p id="report-risk-members">0 Jugadores</p>
+
+                        <div class="pr-climb-bar-track">
+                            <div id="cr-bar-fill" class="pr-climb-bar-fill is-neutral"></div>
+                            <span id="cr-bar-text" class="pr-climb-bar-text">Cargando período...</span>
                         </div>
                     </div>
 
-                    <h2 class="report-section-title title-mvp">🔥 Top Pushers (MVPs)</h2>
-                    <table class="report-table report-mvp-table">
-                        <colgroup>
-                            <col class="col-mvp-name">
-                            <col class="col-mvp-gain">
-                        </colgroup>
-                        <tbody id="report-mvp-list"></tbody>
-                    </table>
+                    <div class="pd-chart-panel cr-main-panel">
+                        <div class="pd-chart-header">
+                            <div class="pd-chart-title-wrap">
+                                <span class="pr-sub-title">AUDITORÍA DEL CLAN</span>
+                                <span id="cr-period-range" class="text-muted text-small">Cargando fechas...</span>
+                            </div>
+                            <div class="pd-controls">
+                                <div class="chart-filters" id="cr-period-filters">
+                                    <button type="button" data-period="week" class="badge badge-president active cursor-pointer">Semana</button>
+                                    <button type="button" data-period="month" class="badge badge-president cursor-pointer">Mes</button>
+                                    <button type="button" data-period="all" class="badge badge-president cursor-pointer">Todo</button>
+                                </div>
+                            </div>
+                            <div id="cr-calendar-popover" class="pd-calendar-popover hidden" role="dialog" aria-label="Selector de período del informe">
+                                <div class="pd-cal-header">
+                                    <button type="button" id="cr-cal-prev" class="pd-cal-nav-btn" aria-label="Anterior">&#9664;</button>
+                                    <span id="cr-cal-title" class="pd-cal-title">2026</span>
+                                    <button type="button" id="cr-cal-next" class="pd-cal-nav-btn" aria-label="Siguiente">&#9654;</button>
+                                </div>
+                                <p id="cr-cal-lock-note" class="pd-cal-lock-note">Vista por día bloqueada · Elige una semana completa (Jue-Mié)</p>
+                                <div id="cr-cal-weekdays" class="pd-cal-weekdays hidden">
+                                    <span>J</span><span>V</span><span>S</span><span>D</span><span>L</span><span>M</span><span>X</span>
+                                </div>
+                                <div id="cr-cal-grid" class="pd-cal-grid"></div>
+                            </div>
+                        </div>
 
-                    <h2 class="report-section-title title-inactive" id="report-table-title">👥 Rendimiento de Miembros</h2>
-                    <table class="report-table">
-                        <colgroup>
-                            <col class="col-player">
-                            <col class="col-tag">
-                            <col class="col-gain">
-                        </colgroup>
-                        <thead>
-                            <tr>
-                                <th class="th-player">Jugador</th>
-                                <th class="th-tag">Tag</th>
-                                <th class="th-gain">Variación</th>
-                            </tr>
-                        </thead>
-                        <tbody id="report-inactive-list"></tbody>
-                    </table>
+                        <div id="report-loading" class="cr-loading-state hidden">
+                            <div class="spinner cr-spinner"></div>
+                            <p class="text-secondary margin-0">Generando informe...</p>
+                        </div>
+
+                        <div id="cr-report-stage" class="cr-report-stage hidden">
+                            <div class="cr-section">
+                                <div class="cr-section-header">
+                                    <span class="cr-section-heading title-mvp">🔥 TOP PUSHERS (MVPS)</span>
+                                    <span id="cr-mvp-count" class="cr-section-count">0 jugadores</span>
+                                </div>
+                                <div id="cr-mvp-grid" class="cr-mvp-grid"></div>
+                            </div>
+
+                            <div class="cr-section">
+                                <div class="cr-section-header">
+                                    <span class="cr-section-heading title-inactive">👥 RENDIMIENTO DE MIEMBROS</span>
+                                    <span id="cr-members-count" class="cr-section-count">0 miembros</span>
+                                </div>
+                                <div class="cr-table-wrap">
+                                    <table class="cr-members-table">
+                                        <thead>
+                                            <tr>
+                                                <th class="cr-th-rank">#</th>
+                                                <th class="cr-th-player">Jugador</th>
+                                                <th class="cr-th-tag">Tag</th>
+                                                <th class="cr-th-gain">Variación</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="cr-members-list"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <template id="report-mvp-template">
-        <tr>
-            <td class="mvp-name"></td>
-            <td class="mvp-gain"></td>
-        </tr>
+    <template id="cr-mvp-card-template">
+        <div class="cr-mvp-card">
+            <div class="cr-mvp-card-top">
+                <span class="cr-mvp-rank"></span>
+                <span class="cr-mvp-gain"></span>
+            </div>
+            <div class="cr-mvp-name"></div>
+            <div class="cr-mvp-tag"></div>
+        </div>
     </template>
 
-    <template id="report-inactive-template">
+    <template id="cr-member-row-template">
         <tr>
-            <td class="inactive-name"></td>
-            <td class="inactive-tag"></td>
-            <td class="inactive-gain"></td>
+            <td class="cr-td-rank"></td>
+            <td class="cr-td-player"></td>
+            <td class="cr-td-tag"></td>
+            <td class="cr-td-gain"></td>
         </tr>
     </template>
 
@@ -799,6 +847,6 @@
         </div>
     </template>
 
-    <script type="module" src="app/app.js?v=2.2.1"></script>
+    <script type="module" src="app/app.js?v=2.4.7"></script>
 </body>
 </html>
