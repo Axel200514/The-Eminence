@@ -124,13 +124,6 @@ export function getLocalDateString(date = new Date()) {
     return `${year}-${month}-${day}`;
 }
 
-export function escapeCsvCell(value) {
-    const raw = String(value ?? '');
-    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-    const text = safe.replace(/"/g, '""');
-    return `"${text}"`;
-}
-
 export function initDynamicYear() {
     const startYear = 2026;
     const currentYear = new Date().getFullYear();

@@ -4,7 +4,6 @@ import { PlayerService } from '../modules/core/services/player.service.js?v=2.2.
 import { HistoryService } from '../modules/core/services/history.service.js?v=2.3.0';
 import { ChartManager } from '../modules/shared/utils/chart.js?v=2.2.2';
 import {
-    escapeCsvCell,
     formatNumber,
     formatRole,
     formatSignedNumber,
@@ -962,34 +961,6 @@ export class ClanTrackerApp {
         this.dom.loading.classList.toggle('hidden', state !== 'loading');
         this.dom.content.classList.toggle('hidden', state !== 'content');
         this.dom.error.classList.toggle('hidden', state !== 'error');
-        const exportBtn = document.getElementById('export-btn');
-        if (exportBtn) {
-            exportBtn.onclick = () => this.exportClanToCSV();
-        }
-    }
-
-    exportClanToCSV() {
-        if (this.isExporting) return;
-        this.isExporting = true;
-        setTimeout(() => { this.isExporting = false; }, 1500);
-        if (!this.clanData || !this.clanData.members) return;
-
-        const sorted = [...this.clanData.members].sort((a, b) => b.trophies - a.trophies);
-        let csv = 'Rank,Nombre,Tag,Rol,Copas\n';
-        sorted.forEach((m, index) => {
-            csv += `${index + 1},${escapeCsvCell(m.name)},${escapeCsvCell(m.tag)},${escapeCsvCell(m.role)},${m.trophies}\n`;
-        });
-
-        const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
-        const url = URL.createObjectURL(blob);
-        link.setAttribute('href', url);
-        const safeClanName = sanitizeFilename(this.clanData.name, 'Clan');
-        link.setAttribute('download', `Clan_${safeClanName}_Stats_${getLocalDateString()}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     async setupClanChart() {
