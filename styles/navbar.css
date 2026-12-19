@@ -39,6 +39,7 @@
 }
 
 .status-dot {
+    position: relative;
     width: 8px;
     height: 8px;
     border-radius: 50%;
@@ -96,16 +97,6 @@
 .footer-link:hover {
     color: var(--accent-neon);
     text-shadow: 0 0 8px rgba(0, 229, 255, 0.6), 0 0 12px rgba(0, 229, 255, 0.4);
-    animation: neonPulse 1.5s infinite alternate;
-}
-
-@keyframes neonPulse {
-    0% {
-        text-shadow: 0 0 8px rgba(0, 229, 255, 0.6), 0 0 12px rgba(0, 229, 255, 0.4);
-    }
-    100% {
-        text-shadow: 0 0 12px rgba(0, 229, 255, 0.8), 0 0 20px rgba(0, 229, 255, 0.6), 0 0 25px rgba(0, 229, 255, 0.4);
-    }
 }
 
 .footer-sep {

@@ -33,7 +33,6 @@
     z-index: 5;
     filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.75)) drop-shadow(0 0 8px rgba(255, 193, 7, 0.4));
     animation: crownFloat 2.6s ease-in-out infinite;
-    transform: translateZ(0);
 }
 
 @keyframes crownFloat {
@@ -47,7 +46,6 @@
 
 .podium-trophy-asset {
     animation: trophyShine 4s ease-in-out infinite;
-    transform: translateZ(0);
 }
 
 @keyframes trophyShine {
@@ -64,7 +62,6 @@
 
 .podium-step.rank-1 .podium-player-gain {
     animation: gainBadgePulse 2.8s ease-in-out infinite;
-    transform: translateZ(0);
 }
 
 @keyframes gainBadgePulse {
@@ -76,6 +73,171 @@
     }
 }
 
+.status-dot::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent-green);
+    opacity: 0;
+    pointer-events: none;
+    animation: statusPulse 2.4s ease-out infinite;
+}
+
+@keyframes statusPulse {
+    0% {
+        opacity: 0.75;
+        transform: scale(0.75);
+    }
+    70%, 100% {
+        opacity: 0;
+        transform: scale(1.85);
+    }
+}
+
+#state-content:not(.hidden) .clan-header-card {
+    animation: fadeSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+#state-content:not(.hidden) .grid-stats .stat-card {
+    animation: statCardEnter 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+#state-content:not(.hidden) .grid-stats .stat-card:nth-child(1) { animation-delay: 0.04s; }
+#state-content:not(.hidden) .grid-stats .stat-card:nth-child(2) { animation-delay: 0.09s; }
+#state-content:not(.hidden) .grid-stats .stat-card:nth-child(3) { animation-delay: 0.14s; }
+#state-content:not(.hidden) .grid-stats .stat-card:nth-child(4) { animation-delay: 0.19s; }
+
+#state-content:not(.hidden) .chart-container-margin {
+    animation: fadeSlideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.18s backwards;
+}
+
+#state-content:not(.hidden) .members-controls {
+    animation: fadeSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.22s backwards;
+}
+
+.member-card.stagger-in {
+    animation: memberCardEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger-delay, 0ms) backwards;
+}
+
+@keyframes fadeSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes statCardEnter {
+    from {
+        opacity: 0;
+        transform: skewX(-3deg) translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: skewX(-3deg) translateY(0);
+    }
+}
+
+@keyframes memberCardEnter {
+    from {
+        opacity: 0;
+        transform: skewX(-2deg) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: skewX(-2deg) translateY(0);
+    }
+}
+
+.modal-overlay:not(.hidden) {
+    animation: modalOverlayEnter 0.2s ease backwards;
+}
+
+.modal-overlay:not(.hidden) > .modal-content {
+    animation: modalContentEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.modal-overlay.modal-closing {
+    pointer-events: none;
+    animation: modalOverlayExit 0.18s ease forwards;
+}
+
+.modal-overlay.modal-closing > .modal-content {
+    animation: modalContentExit 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes modalOverlayEnter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes modalOverlayExit {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes modalContentEnter {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes modalContentExit {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(8px) scale(0.96);
+    }
+}
+
+.clan-switcher-menu:not(.hidden) {
+    animation: switcherMenuEnter 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes switcherMenuEnter {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.member-card.clickable:active {
+    transform: skewX(-2deg) scale(0.975);
+}
+
+.retry-btn:active,
+.floating-clan-btn:active,
+.floating-podium-btn:active,
+.clan-switcher-option:active,
+.podium-item:active,
+.podium-step:active {
+    transform: scale(0.97);
+}
+
+.chart-filters button:active {
+    transform: skewX(-5deg) scale(0.95);
+}
+
+.podium-tabs .badge:active {
+    transform: skewX(-8deg) scale(0.96);
+}
+
 @media (max-width: 480px) {
     .podium-crown {
         font-size: 1.45rem;
@@ -85,7 +247,18 @@
 @media (prefers-reduced-motion: reduce) {
     .podium-crown,
     .podium-trophy-asset,
-    .podium-step.rank-1 .podium-player-gain {
+    .podium-step.rank-1 .podium-player-gain,
+    .status-dot::after,
+    #state-content:not(.hidden) .clan-header-card,
+    #state-content:not(.hidden) .grid-stats .stat-card,
+    #state-content:not(.hidden) .chart-container-margin,
+    #state-content:not(.hidden) .members-controls,
+    .member-card.stagger-in,
+    .modal-overlay:not(.hidden),
+    .modal-overlay:not(.hidden) > .modal-content,
+    .modal-overlay.modal-closing,
+    .modal-overlay.modal-closing > .modal-content,
+    .clan-switcher-menu:not(.hidden) {
         animation: none !important;
     }
 }
