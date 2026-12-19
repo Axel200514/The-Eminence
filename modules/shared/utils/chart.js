@@ -45,11 +45,30 @@ function getChartTheme() {
         textSecondary,
         textMuted,
         bgMain,
-        tooltipBg: toTranslucentColor(bgMain, 0.94),
+        tooltipBg: toTranslucentColor(bgMain, 0.98),
         gridSubtle: toTranslucentColor(textMain, 0.05),
         gridFaint: toTranslucentColor(textMain, 0.03),
         gridZero: toTranslucentColor(neon, 0.25)
     };
+}
+
+function ensureInPlotTooltipPositioner() {
+    if (typeof Chart === 'undefined' || !Chart.Tooltip?.positioners) return false;
+    if (!Chart.Tooltip.positioners.inPlotArea) {
+        Chart.Tooltip.positioners.inPlotArea = function inPlotArea(elements, eventPosition) {
+            if (!elements || elements.length === 0) return false;
+            const average = Chart.Tooltip.positioners.average;
+            const pos = average ? average.call(this, elements, eventPosition) : null;
+            if (!pos) return false;
+            const area = this.chart?.chartArea;
+            if (!area) return pos;
+            const minY = area.top + 24;
+            const maxY = area.bottom - 24;
+            const clampedY = minY <= maxY ? Math.min(Math.max(pos.y, minY), maxY) : (area.top + area.bottom) / 2;
+            return { x: pos.x, y: clampedY };
+        };
+    }
+    return true;
 }
 
 function getSafeDevicePixelRatio() {
@@ -370,9 +389,13 @@ export class ChartManager {
         const labels = plotData.map((d) => d._parsedDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
         const data = plotData.map((d) => (type === 'clan' ? d.total_trophies : d.trophies));
 
+        const fontFamily = "'Outfit', system-ui, sans-serif";
+        const useInPlotPosition = ensureInPlotTooltipPositioner();
+
         const yAxisConfig = {
             ticks: {
                 color: theme.textMuted,
+                font: { family: fontFamily, style: 'normal' },
                 callback: (value) => formatNumber(Number(value))
             },
             grid: { color: theme.gridSubtle },
@@ -407,6 +430,14 @@ export class ChartManager {
                     tooltip: {
                         mode: 'index',
                         intersect: false,
+                        position: useInPlotPosition ? 'inPlotArea' : 'average',
+                        yAlign: useInPlotPosition ? 'center' : undefined,
+                        displayColors: false,
+                        caretPadding: 8,
+                        padding: { top: 4, bottom: 4, left: 8, right: 8 },
+                        titleMarginBottom: 1,
+                        titleFont: { family: fontFamily, size: 11, style: 'normal', weight: '700' },
+                        bodyFont: { family: fontFamily, size: 11, style: 'normal' },
                         backgroundColor: theme.tooltipBg,
                         titleColor: theme.neon,
                         bodyColor: theme.textMain,
@@ -415,7 +446,15 @@ export class ChartManager {
                     }
                 },
                 scales: {
-                    x: { ticks: { color: theme.textMuted, maxTicksLimit: 7 }, grid: { display: false } },
+                    x: {
+                        ticks: {
+                            color: theme.textMuted,
+                            maxTicksLimit: 7,
+                            padding: 6,
+                            font: { family: fontFamily, style: 'normal' }
+                        },
+                        grid: { display: false }
+                    },
                     y: yAxisConfig
                 }
             }
