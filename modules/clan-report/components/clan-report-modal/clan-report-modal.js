@@ -16,6 +16,7 @@ import {
     normalizeClanHistoryToDays,
     resolveClanSelectionRange
 } from '../../models/clan-report.model.js?v=2.4.6';
+import { closeModalWithMotion, openModalWithMotion } from '../../../shared/utils/motion.js?v=2.5.0';
 
 export class ReportManager {
     constructor(getClanDataFn = null, clanTag = 'UPYY88GY', clanName = 'TeamRoyale') {
@@ -65,7 +66,7 @@ export class ReportManager {
 
     isOpen() {
         const modal = document.getElementById('report-modal');
-        return Boolean(modal && !modal.classList.contains('hidden'));
+        return Boolean(modal && !modal.classList.contains('hidden') && !modal.classList.contains('modal-closing'));
     }
 
     isCalendarOpen() {
@@ -177,14 +178,15 @@ export class ReportManager {
 
     closeModal() {
         const modal = document.getElementById('report-modal');
-        if (!modal || modal.classList.contains('hidden')) return;
+        if (!modal || modal.classList.contains('hidden') || modal.classList.contains('modal-closing')) return;
         this.calendar.close();
         this.clearError();
         this.abortPending();
         this.activeReportRequestId++;
         this.resetClimbBar();
-        modal.classList.add('hidden');
-        document.body.classList.remove('modal-open');
+        closeModalWithMotion(modal, () => {
+            document.body.classList.remove('modal-open');
+        });
     }
 
     setupUI() {
@@ -246,7 +248,7 @@ export class ReportManager {
         this.calendar.close();
         this.syncClanHeader();
         this.syncFilterButtons();
-        modal.classList.remove('hidden');
+        openModalWithMotion(modal);
         document.body.classList.add('modal-open');
 
         if (!this.hasLoadedIndex) {
