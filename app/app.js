@@ -19,9 +19,10 @@ import {
     sanitizeFilename,
     setAvatarImage
 } from '../modules/shared/utils/formatters.js?v=2.2.0';
-import { ReportManager } from '../modules/clan-report/components/clan-report-modal/clan-report-modal.js?v=2.4.6';
-import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.4.6';
+import { ReportManager } from '../modules/clan-report/components/clan-report-modal/clan-report-modal.js?v=2.5.0';
+import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.5.0';
 import { ensureHtml2Canvas } from '../modules/shared/utils/script-loader.js?v=2.2.0';
+import { animateCountUp, closeModalWithMotion, openModalWithMotion } from '../modules/shared/utils/motion.js?v=2.5.0';
 
 const CLAN_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -235,12 +236,9 @@ export class ClanTrackerApp {
         const closePodiumBtn = document.getElementById('close-podium');
 
         const closePlayerModal = () => {
-            if (!playerModal || playerModal.classList.contains('hidden')) return;
-            this.playerReportManager.close();
+            if (!playerModal || playerModal.classList.contains('hidden') || playerModal.classList.contains('modal-closing')) return;
+            this.playerReportManager.close({ immediate: true });
             this.playerReportManager.resetCache();
-            ChartManager.destroy('player-chart');
-            playerModal.classList.add('hidden');
-            document.body.classList.remove('modal-open');
             this.activePlayerRequestId++;
             if (this.playerAbortController) {
                 this.playerAbortController.abort();
@@ -250,15 +248,20 @@ export class ClanTrackerApp {
                 this.playerChartAbortController.abort();
                 this.playerChartAbortController = null;
             }
+            closeModalWithMotion(playerModal, () => {
+                ChartManager.destroy('player-chart');
+                document.body.classList.remove('modal-open');
+            });
         };
 
         const chartTrigger = document.getElementById('player-chart-trigger');
         attachButtonBehavior(chartTrigger, () => this.playerReportManager.open());
 
         const closePodiumModal = () => {
-            if (!podiumModal || podiumModal.classList.contains('hidden')) return;
-            podiumModal.classList.add('hidden');
-            document.body.classList.remove('modal-open');
+            if (!podiumModal || podiumModal.classList.contains('hidden') || podiumModal.classList.contains('modal-closing')) return;
+            closeModalWithMotion(podiumModal, () => {
+                document.body.classList.remove('modal-open');
+            });
         };
 
         if (closePlayerBtn) closePlayerBtn.onclick = closePlayerModal;
@@ -322,7 +325,7 @@ export class ClanTrackerApp {
         btn.addEventListener('focus', preload);
 
         btn.addEventListener('click', () => {
-            modal.classList.remove('hidden');
+            openModalWithMotion(modal);
             document.body.classList.add('modal-open');
             if (this.podiumMembersData) {
                 const loadingEl = document.getElementById('podium-loading');
@@ -671,7 +674,8 @@ export class ClanTrackerApp {
             const gainClass = m.gain > 0 ? 'positive' : (m.gain < 0 ? 'negative' : 'neutral');
             const gainEl = clone.querySelector('.podium-player-gain');
             gainEl.classList.add(gainClass);
-            clone.querySelector('.p-gain-value').textContent = formatSignedNumber(m.gain);
+            const gainValueEl = clone.querySelector('.p-gain-value');
+            animateCountUp(gainValueEl, m.gain, { duration: 600, format: formatSignedNumber });
 
             attachButtonBehavior(step, () => {
                 document.getElementById('podium-modal')?.classList.add('hidden');
@@ -1007,12 +1011,13 @@ export class ClanTrackerApp {
     renderHeader() {
         const { name, tag, description, trophies, requiredTrophies, members } = this.clanData;
         const president = (members || []).find((m) => m.role === 'president');
+        const totalMembers = (members || []).length;
 
         this.dom.clanName.textContent = name;
         this.dom.clanTag.textContent = tag;
         this.dom.clanDesc.textContent = description || 'Sin descripción';
-        this.dom.totalTrophies.textContent = formatNumber(trophies);
-        this.dom.memberCount.textContent = `${(members || []).length} / 30`;
+        animateCountUp(this.dom.totalTrophies, trophies, { duration: 750, format: formatNumber });
+        animateCountUp(this.dom.memberCount, totalMembers, { duration: 500, format: (v) => `${v} / 30` });
         this.dom.requiredTrophies.textContent = formatNumber(requiredTrophies);
         this.dom.presidentName.textContent = president ? president.name : 'N/A';
     }
@@ -1055,7 +1060,8 @@ export class ClanTrackerApp {
             const clone = this.dom.memberTemplate.content.cloneNode(true);
             const card = clone.querySelector('.member-card');
 
-            card.classList.add('clickable');
+            card.classList.add('clickable', 'stagger-in');
+            card.style.setProperty('--stagger-delay', `${Math.min(index * 22, 260)}ms`);
             attachButtonBehavior(card, () => this.openPlayerProfile(member.tag));
 
             clone.querySelector('.member-rank').textContent = `#${index + 1}`;
@@ -1145,7 +1151,7 @@ export class ClanTrackerApp {
         }
         this.playerAbortController = new AbortController();
 
-        modal.classList.remove('hidden');
+        openModalWithMotion(modal);
         document.body.classList.add('modal-open');
         loading.classList.remove('hidden');
         error.classList.add('hidden');
