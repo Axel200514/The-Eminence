@@ -16,6 +16,7 @@ import {
 } from '../../models/player-report.model.js?v=2.4.6';
 import { PlayerReportService } from '../../services/player-report.service.js?v=2.4.6';
 import { PlayerCalendar } from '../player-calendar/player-calendar.js?v=2.4.6';
+import { closeModalWithMotion, openModalWithMotion } from '../../../shared/utils/motion.js?v=2.5.0';
 
 function isSameReport(a, b) {
     if (!a || !b) return false;
@@ -154,7 +155,7 @@ export class PlayerReportManager {
 
     isOpen() {
         const modal = document.getElementById('player-detail-modal');
-        return Boolean(modal && !modal.classList.contains('hidden'));
+        return Boolean(modal && !modal.classList.contains('hidden') && !modal.classList.contains('modal-closing'));
     }
 
     isCalendarOpen() {
@@ -288,21 +289,28 @@ export class PlayerReportManager {
         this.clearPdfError();
         this.syncPlayerHeader();
         this.calendar.close();
-        modal.classList.remove('hidden');
+        openModalWithMotion(modal);
         this.syncFilterButtons();
         this.renderCurrentSelection();
         this.ensureFullHistory();
     }
 
-    close() {
+    close({ immediate = false } = {}) {
         const modal = document.getElementById('player-detail-modal');
         if (!modal || modal.classList.contains('hidden')) return;
         this.calendar.close();
         this.clearPdfError();
-        modal.classList.add('hidden');
         this.resetClimbBar();
         this.service.abortPending();
-        ChartManager.destroy('player-detail-chart');
+        if (immediate) {
+            modal.classList.remove('modal-closing');
+            modal.classList.add('hidden');
+            ChartManager.destroy('player-detail-chart');
+            return;
+        }
+        closeModalWithMotion(modal, () => {
+            ChartManager.destroy('player-detail-chart');
+        });
     }
 
     syncFilterButtons() {
