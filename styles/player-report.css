@@ -1,5 +1,13 @@
-#player-chart-trigger {
+#player-chart-trigger,
+#clan-chart-trigger {
     cursor: pointer;
+}
+
+#clan-chart-trigger:focus-visible,
+#player-chart-trigger:focus-visible {
+    outline: 2px solid var(--accent-neon);
+    outline-offset: 4px;
+    border-radius: var(--radius-sm);
 }
 
 .chart-tap-caption {

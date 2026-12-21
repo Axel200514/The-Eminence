@@ -20,7 +20,7 @@ import {
     setAvatarImage
 } from '../modules/shared/utils/formatters.js?v=2.2.0';
 import { ReportManager } from '../modules/clan-report/components/clan-report-modal/clan-report-modal.js?v=2.5.0';
-import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.5.0';
+import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.5.2';
 import { ensureHtml2Canvas } from '../modules/shared/utils/script-loader.js?v=2.2.0';
 import { animateCountUp, closeModalWithMotion, openModalWithMotion } from '../modules/shared/utils/motion.js?v=2.5.0';
 
@@ -54,6 +54,8 @@ export class ClanTrackerApp {
         this.playerAbortController = null;
         this.clanChartAbortController = null;
         this.playerChartAbortController = null;
+        this.clanChartHistory = [];
+        this.clanChartDays = 7;
         this.searchDebounceTimer = null;
 
         this.dom = {
@@ -183,6 +185,12 @@ export class ClanTrackerApp {
 
         this.updateClanMetadataUI();
         this.reportManager.setClan(clan.tag, clan.name);
+        this.clanChartHistory = [];
+        this.clanChartDays = 7;
+        if (this.playerReportManager.entityType === 'clan') {
+            this.playerReportManager.close({ immediate: true });
+            this.playerReportManager.resetCache();
+        }
         if (this.dom.searchInput) this.dom.searchInput.value = '';
         await this.loadClan();
     }
@@ -256,6 +264,21 @@ export class ClanTrackerApp {
 
         const chartTrigger = document.getElementById('player-chart-trigger');
         attachButtonBehavior(chartTrigger, () => this.playerReportManager.open());
+
+        const clanChartTrigger = document.getElementById('clan-chart-trigger');
+        attachButtonBehavior(clanChartTrigger, () => {
+            if (!this.clanData) return;
+            this.playerReportManager.resetCache();
+            this.playerReportManager.setContext({
+                entityType: 'clan',
+                name: this.clanData.name,
+                tag: this.clanData.tag,
+                iconUrl: 'styles/Icons/Logo_Clean.webp',
+                days: this.clanChartDays,
+                history: this.clanChartHistory
+            });
+            this.playerReportManager.open();
+        });
 
         const closePodiumModal = () => {
             if (!podiumModal || podiumModal.classList.contains('hidden') || podiumModal.classList.contains('modal-closing')) return;
@@ -980,6 +1003,8 @@ export class ClanTrackerApp {
 
             try {
                 const data = await HistoryService.getHistory('clan', clanTag, days, { signal });
+                this.clanChartDays = days;
+                this.clanChartHistory = Array.isArray(data) ? data : [];
                 ChartManager.render(
                     'clan-chart',
                     'clan',
@@ -991,6 +1016,8 @@ export class ClanTrackerApp {
             } catch (e) {
                 if (e.name === 'AbortError') return;
                 console.error('Error loading clan chart:', e);
+                this.clanChartDays = days;
+                this.clanChartHistory = [];
                 ChartManager.render('clan-chart', 'clan', [], 'Copas Totales', 'rgba(102, 252, 241, 1)', 'No se pudo cargar el historial del clan.');
             }
         };
