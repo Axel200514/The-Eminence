@@ -7,15 +7,15 @@ import {
     normalizeTag
 } from '../../../shared/utils/formatters.js?v=2.2.0';
 import { exportElementToPdf } from '../../../shared/utils/pdf-export.js?v=2.4.0';
-import { getGainClass } from '../../../player-report/models/player-report.model.js?v=2.4.6';
-import { PlayerCalendar } from '../../../player-report/components/player-calendar/player-calendar.js?v=2.4.6';
+import { getGainClass } from '../../../player-report/models/player-report.model.js?v=2.5.2';
+import { PlayerCalendar } from '../../../player-report/components/player-calendar/player-calendar.js?v=2.5.3';
 import {
     buildClanReportMetrics,
     indexClanDailyEntries,
     normalizeClanDatesFallback,
     normalizeClanHistoryToDays,
     resolveClanSelectionRange
-} from '../../models/clan-report.model.js?v=2.4.6';
+} from '../../models/clan-report.model.js?v=2.5.3';
 import { closeModalWithMotion, openModalWithMotion } from '../../../shared/utils/motion.js?v=2.5.0';
 
 export class ReportManager {

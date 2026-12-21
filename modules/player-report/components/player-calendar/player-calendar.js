@@ -7,7 +7,7 @@ import {
 import {
     getGainClass,
     getThuWeekStart
-} from '../../models/player-report.model.js?v=2.4.6';
+} from '../../models/player-report.model.js?v=2.5.2';
 
 export class PlayerCalendar {
     constructor({ prefix = 'pd', onSelectMonth, onSelectWeek, onBeforeOpen, getState }) {

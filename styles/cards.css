@@ -4,6 +4,7 @@
 
 .app-container {
     max-width: 1600px;
+    min-height: 85vh;
     margin: 0 auto;
     padding: 24px 24px 60px;
 }
@@ -128,10 +129,11 @@
 .stat-icon-cosmic { color: var(--accent-blue); border-color: rgba(59, 130, 246, 0.28); background: rgba(37, 99, 235, 0.08); box-shadow: 0 0 8px rgba(37, 99, 235, 0.15); }
 
 .stat-icon-asset {
+    width: 34px;
+    height: 34px;
     max-width: 34px;
     max-height: 34px;
-    width: auto;
-    height: auto;
+    object-fit: contain;
     filter: drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.5));
 }
 
@@ -171,7 +173,7 @@
 }
 
 .chart-filters button {
-    opacity: 0.56;
+    opacity: 0.78;
     transition: opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
 }
 
@@ -385,6 +387,7 @@
 }
 
 .loader-container {
+    min-height: 70vh;
     padding: 80px 20px;
     text-align: center;
     display: flex;

@@ -7,7 +7,7 @@ import {
 import {
     formatWeekLabel,
     getThuWeekStart
-} from '../../player-report/models/player-report.model.js?v=2.4.6';
+} from '../../player-report/models/player-report.model.js?v=2.5.2';
 
 export const CLAN_REPORT_THRESHOLDS = {
     week: 800,

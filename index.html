@@ -32,15 +32,15 @@
     <meta name="twitter:description" content="Plataforma independiente de estadísticas y seguimiento en vivo para clanes y jugadores de Brawl Stars.">
     <meta name="twitter:image" content="https://the-eminence.pages.dev/styles/Icons/Logo.png">
 
-    <link rel="stylesheet" href="styles/variables.css?v=2.2.0">
+    <link rel="stylesheet" href="styles/variables.css?v=2.5.3">
     <link rel="stylesheet" href="styles/reset.css?v=2.2.1">
     <link rel="stylesheet" href="styles/navbar.css?v=2.5.0">
-    <link rel="stylesheet" href="styles/cards.css?v=2.2.2">
-    <link rel="stylesheet" href="styles/modals.css?v=2.2.1">
+    <link rel="stylesheet" href="styles/cards.css?v=2.5.3">
+    <link rel="stylesheet" href="styles/modals.css?v=2.5.3">
     <link rel="stylesheet" href="styles/podium.css?v=2.2.0">
     <link rel="stylesheet" href="styles/report.css?v=2.4.6">
     <link rel="stylesheet" href="styles/player-report.css?v=2.5.2">
-    <link rel="stylesheet" href="styles/utilities.css?v=2.2.3">
+    <link rel="stylesheet" href="styles/utilities.css?v=2.5.3">
     <link rel="stylesheet" href="styles/animations.css?v=2.5.0">
 
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous"></script>
@@ -121,14 +121,14 @@
 
             <div class="glass-panel chart-container chart-container-margin">
                 <div class="chart-header-flex">
-                    <h3 class="section-title text-green margin-0">PROGRESO DEL CLAN</h3>
+                    <h2 class="section-title text-green margin-0">PROGRESO DEL CLAN</h2>
                     <div class="chart-filters" id="clan-chart-filters">
                         <button type="button" data-days="7" class="badge badge-senior active cursor-pointer">7D</button>
                         <button type="button" data-days="30" class="badge badge-senior cursor-pointer">Mes</button>
                         <button type="button" data-days="9999" class="badge badge-senior cursor-pointer">Todo</button>
                     </div>
                 </div>
-                <div id="clan-chart-trigger" role="button" tabindex="0" aria-label="Ampliar gráfico de progreso del clan">
+                <div id="clan-chart-trigger" role="button" tabindex="0" aria-label="Toca el gráfico para ver más detalles del clan">
                     <div class="chart-container-sm">
                         <canvas id="clan-chart"></canvas>
                     </div>
@@ -336,7 +336,7 @@
                         <button type="button" data-days="9999" class="badge badge-president cursor-pointer">Todo</button>
                     </div>
                 </div>
-                <div id="player-chart-trigger" class="glass-panel player-chart-container" role="button" tabindex="0" aria-label="Ampliar gráfico de copas">
+                <div id="player-chart-trigger" class="glass-panel player-chart-container" role="button" tabindex="0" aria-label="Toca el gráfico para ver más detalles del jugador">
                     <div class="chart-container-lg">
                         <canvas id="player-chart"></canvas>
                     </div>
@@ -806,11 +806,11 @@
         </div>
     </template>
 
-    <div class="share-card-wrapper">
+    <div class="share-card-wrapper" aria-hidden="true">
         <div id="share-card" class="share-card">
             <div class="sc-header">
                 <div class="flex items-baseline gap-4">
-                    <h1 id="sc-name" class="sc-name">Player</h1>
+                    <div id="sc-name" class="sc-name">Player</div>
                     <div id="sc-tag" class="sc-tag">#TAG</div>
                 </div>
             </div>
@@ -849,6 +849,6 @@
         </div>
     </template>
 
-    <script type="module" src="app/app.js?v=2.5.2"></script>
+    <script type="module" src="app/app.js?v=2.5.3"></script>
 </body>
 </html>

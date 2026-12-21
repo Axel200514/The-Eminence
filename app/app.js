@@ -19,12 +19,16 @@ import {
     sanitizeFilename,
     setAvatarImage
 } from '../modules/shared/utils/formatters.js?v=2.2.0';
-import { ReportManager } from '../modules/clan-report/components/clan-report-modal/clan-report-modal.js?v=2.5.0';
-import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.5.2';
+import { ReportManager } from '../modules/clan-report/components/clan-report-modal/clan-report-modal.js?v=2.5.3';
+import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.5.3';
 import { ensureHtml2Canvas } from '../modules/shared/utils/script-loader.js?v=2.2.0';
 import { animateCountUp, closeModalWithMotion, openModalWithMotion } from '../modules/shared/utils/motion.js?v=2.5.0';
 
 const CLAN_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
+
+function stripBrawlColorTags(text) {
+    return String(text || '').replace(/<\/?c[0-9a-fA-F]*>/gi, '').trim();
+}
 
 function attachButtonBehavior(el, handler) {
     if (!el) return;
@@ -164,7 +168,7 @@ export class ClanTrackerApp {
             const shortText = this.dom.switchClanBtn.querySelector('.switch-clan-short');
             if (fullText) fullText.textContent = clan.name;
             if (shortText) shortText.textContent = clan.shortLabel;
-            this.dom.switchClanBtn.setAttribute('aria-label', `Cambiar de clan (actual: ${clan.name})`);
+            this.dom.switchClanBtn.setAttribute('aria-label', `${clan.name} - Cambiar de clan`);
         }
 
         this.renderClanSwitcherMenu();
@@ -1042,7 +1046,7 @@ export class ClanTrackerApp {
 
         this.dom.clanName.textContent = name;
         this.dom.clanTag.textContent = tag;
-        this.dom.clanDesc.textContent = description || 'Sin descripción';
+        this.dom.clanDesc.textContent = stripBrawlColorTags(description) || 'Sin descripción';
         animateCountUp(this.dom.totalTrophies, trophies, { duration: 750, format: formatNumber });
         animateCountUp(this.dom.memberCount, totalMembers, { duration: 500, format: (v) => `${v} / 30` });
         this.dom.requiredTrophies.textContent = formatNumber(requiredTrophies);

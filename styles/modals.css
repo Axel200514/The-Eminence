@@ -204,10 +204,10 @@
 
 .stat-icon-svg svg,
 .stat-icon-svg img {
+    width: 34px;
+    height: 34px;
     max-width: 34px;
     max-height: 34px;
-    width: auto;
-    height: auto;
     flex-shrink: 0;
     object-fit: contain;
 }

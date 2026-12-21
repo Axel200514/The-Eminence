@@ -69,8 +69,8 @@
 
 .badge-vp {
     background: rgba(199, 36, 177, 0.15);
-    color: var(--accent-purple);
-    border-color: rgba(199, 36, 177, 0.4);
+    color: #f07ce3;
+    border-color: rgba(199, 36, 177, 0.45);
 }
 
 .badge-senior {

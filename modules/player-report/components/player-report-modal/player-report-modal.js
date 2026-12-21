@@ -15,7 +15,7 @@ import {
     getGainClass
 } from '../../models/player-report.model.js?v=2.5.2';
 import { PlayerReportService } from '../../services/player-report.service.js?v=2.5.2';
-import { PlayerCalendar } from '../player-calendar/player-calendar.js?v=2.4.6';
+import { PlayerCalendar } from '../player-calendar/player-calendar.js?v=2.5.3';
 import { closeModalWithMotion, openModalWithMotion } from '../../../shared/utils/motion.js?v=2.5.0';
 
 function isSameReport(a, b) {
