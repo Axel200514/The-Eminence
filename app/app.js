@@ -19,10 +19,10 @@ import {
     sanitizeFilename,
     setAvatarImage
 } from '../modules/shared/utils/formatters.js?v=2.2.0';
-import { ReportManager } from '../modules/clan-report/components/clan-report-modal/clan-report-modal.js?v=2.5.3';
-import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.5.3';
+import { ReportManager } from '../modules/clan-report/components/clan-report-modal/clan-report-modal.js?v=2.5.5';
+import { PlayerReportManager } from '../modules/player-report/components/player-report-modal/player-report-modal.js?v=2.5.5';
 import { ensureHtml2Canvas } from '../modules/shared/utils/script-loader.js?v=2.2.0';
-import { animateCountUp, closeModalWithMotion, openModalWithMotion } from '../modules/shared/utils/motion.js?v=2.5.0';
+import { animateCountUp, closeModalWithMotion, openModalWithMotion } from '../modules/shared/utils/motion.js?v=2.5.5';
 
 const CLAN_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -286,6 +286,7 @@ export class ClanTrackerApp {
 
         const closePodiumModal = () => {
             if (!podiumModal || podiumModal.classList.contains('hidden') || podiumModal.classList.contains('modal-closing')) return;
+            podiumModal.querySelector('.winner-announcement-overlay')?.remove();
             closeModalWithMotion(podiumModal, () => {
                 document.body.classList.remove('modal-open');
             });
@@ -300,9 +301,22 @@ export class ClanTrackerApp {
 
         if (closePodiumBtn) closePodiumBtn.onclick = closePodiumModal;
         if (podiumModal) {
+            const podiumContent = podiumModal.querySelector('.podium-modal-content');
             podiumModal.onclick = (e) => {
                 if (e.target === podiumModal) closePodiumModal();
             };
+            podiumModal.addEventListener('wheel', (e) => {
+                if (e.target !== podiumModal || !podiumContent) return;
+                if (podiumModal.querySelector('.winner-announcement-overlay')) return;
+                e.preventDefault();
+                const factor = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? podiumContent.clientHeight : 1);
+                podiumContent.scrollTop += e.deltaY * factor;
+            }, { passive: false });
+            podiumModal.addEventListener('touchmove', (e) => {
+                if (e.target === podiumModal) {
+                    e.preventDefault();
+                }
+            }, { passive: false });
         }
 
         window.addEventListener('keydown', (e) => {
@@ -354,6 +368,11 @@ export class ClanTrackerApp {
         btn.addEventListener('click', () => {
             openModalWithMotion(modal);
             document.body.classList.add('modal-open');
+            const podiumCard = modal.querySelector('.podium-modal-content');
+            if (podiumCard) {
+                podiumCard.scrollTop = 0;
+                podiumCard.focus({ preventScroll: true });
+            }
             if (this.podiumMembersData) {
                 const loadingEl = document.getElementById('podium-loading');
                 const contentEl = document.getElementById('podium-content');
@@ -880,7 +899,10 @@ export class ClanTrackerApp {
         if (closeBtn) {
             closeBtn.onclick = () => {
                 overlay.classList.add('fade-out');
-                setTimeout(() => { if (overlay && overlay.parentNode) overlay.remove(); }, 500);
+                setTimeout(() => {
+                    if (overlay && overlay.parentNode) overlay.remove();
+                    document.querySelector('#podium-modal .podium-modal-content')?.focus({ preventScroll: true });
+                }, 500);
             };
         }
 

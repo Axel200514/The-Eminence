@@ -16,7 +16,7 @@ import {
     normalizeClanHistoryToDays,
     resolveClanSelectionRange
 } from '../../models/clan-report.model.js?v=2.5.3';
-import { closeModalWithMotion, openModalWithMotion } from '../../../shared/utils/motion.js?v=2.5.0';
+import { closeModalWithMotion, openModalWithMotion } from '../../../shared/utils/motion.js?v=2.5.5';
 
 export class ReportManager {
     constructor(getClanDataFn = null, clanTag = 'UPYY88GY', clanName = 'TeamRoyale') {

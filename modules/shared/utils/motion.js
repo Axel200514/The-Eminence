@@ -43,6 +43,13 @@ export function animateCountUp(el, target, { duration = 650, format = (v) => Str
     countUpFrames.set(el, rafId);
 }
 
+export function syncModalScrollLock() {
+    if (typeof document === 'undefined') return;
+    const hasOpenModal = Boolean(document.querySelector('.modal-overlay:not(.hidden)'));
+    document.documentElement.classList.toggle('modal-open', hasOpenModal);
+    document.body.classList.toggle('modal-open', hasOpenModal);
+}
+
 export function openModalWithMotion(modal) {
     if (!modal) return;
     const pendingTimer = modalCloseTimers.get(modal);
@@ -52,6 +59,7 @@ export function openModalWithMotion(modal) {
     }
     modal.classList.remove('modal-closing');
     modal.classList.remove('hidden');
+    syncModalScrollLock();
 }
 
 export function closeModalWithMotion(modal, onHidden = null, duration = 180) {
@@ -66,6 +74,7 @@ export function closeModalWithMotion(modal, onHidden = null, duration = 180) {
         modal.classList.remove('modal-closing');
         modal.classList.add('hidden');
         if (typeof onHidden === 'function') onHidden();
+        syncModalScrollLock();
         return;
     }
 
@@ -75,6 +84,7 @@ export function closeModalWithMotion(modal, onHidden = null, duration = 180) {
         modal.classList.remove('modal-closing');
         modal.classList.add('hidden');
         if (typeof onHidden === 'function') onHidden();
+        syncModalScrollLock();
     }, duration);
     modalCloseTimers.set(modal, timer);
 }

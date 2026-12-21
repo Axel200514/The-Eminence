@@ -253,8 +253,11 @@
     display: none;
 }
 
+html.modal-open,
+html:has(body.modal-open),
 body.modal-open {
     overflow: hidden;
+    overscroll-behavior: none;
 }
 
 body.modal-open .floating-clan-switcher,

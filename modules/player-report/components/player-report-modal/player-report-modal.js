@@ -16,7 +16,7 @@ import {
 } from '../../models/player-report.model.js?v=2.5.2';
 import { PlayerReportService } from '../../services/player-report.service.js?v=2.5.2';
 import { PlayerCalendar } from '../player-calendar/player-calendar.js?v=2.5.3';
-import { closeModalWithMotion, openModalWithMotion } from '../../../shared/utils/motion.js?v=2.5.0';
+import { closeModalWithMotion, openModalWithMotion, syncModalScrollLock } from '../../../shared/utils/motion.js?v=2.5.5';
 
 function isSameReport(a, b) {
     if (!a || !b) return false;
@@ -334,16 +334,7 @@ export class PlayerReportManager {
         this.resetClimbBar();
         this.service.abortPending();
         const releaseBodyScroll = () => {
-            const playerModal = document.getElementById('player-modal');
-            const podiumModal = document.getElementById('podium-modal');
-            const reportModal = document.getElementById('report-modal');
-            if (
-                (!playerModal || playerModal.classList.contains('hidden'))
-                && (!podiumModal || podiumModal.classList.contains('hidden'))
-                && (!reportModal || reportModal.classList.contains('hidden'))
-            ) {
-                document.body.classList.remove('modal-open');
-            }
+            syncModalScrollLock();
         };
         if (immediate) {
             modal.classList.remove('modal-closing');
