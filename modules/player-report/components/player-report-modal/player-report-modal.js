@@ -13,8 +13,8 @@ import {
     buildMetricsFromSelection,
     daysToPeriodType,
     getGainClass
-} from '../../models/player-report.model.js?v=2.4.6';
-import { PlayerReportService } from '../../services/player-report.service.js?v=2.4.6';
+} from '../../models/player-report.model.js?v=2.5.2';
+import { PlayerReportService } from '../../services/player-report.service.js?v=2.5.2';
 import { PlayerCalendar } from '../player-calendar/player-calendar.js?v=2.4.6';
 import { closeModalWithMotion, openModalWithMotion } from '../../../shared/utils/motion.js?v=2.5.0';
 
@@ -53,6 +53,10 @@ function isSameReport(a, b) {
 export class PlayerReportManager {
     constructor() {
         this.service = new PlayerReportService();
+        this.entityType = 'player';
+        this.entityName = '';
+        this.entityTag = '';
+        this.entityIconUrl = '';
         this.currentPlayer = null;
         this.currentPeriod = 'week';
         this.currentMode = 'line';
@@ -193,6 +197,10 @@ export class PlayerReportManager {
 
     resetCache() {
         this.service.reset();
+        this.entityType = 'player';
+        this.entityName = '';
+        this.entityTag = '';
+        this.entityIconUrl = '';
         this.currentPlayer = null;
         this.selectedWeekKey = null;
         this.selectedMonthKey = null;
@@ -217,46 +225,68 @@ export class PlayerReportManager {
         const playerNameEl = document.getElementById('pd-player-name');
         const playerTagEl = document.getElementById('pd-player-tag');
         const playerIconEl = document.getElementById('pd-player-icon');
+        const isClan = this.entityType === 'clan';
 
         if (playerNameEl) {
-            playerNameEl.textContent = this.currentPlayer?.name || document.getElementById('player-name')?.textContent || 'Jugador';
+            playerNameEl.textContent = isClan
+                ? (this.entityName || 'Clan')
+                : (this.currentPlayer?.name || document.getElementById('player-name')?.textContent || 'Jugador');
         }
         if (playerTagEl) {
-            playerTagEl.textContent = this.currentPlayer?.tag || document.getElementById('player-tag')?.textContent || '';
+            playerTagEl.textContent = isClan
+                ? (this.entityTag || '')
+                : (this.currentPlayer?.tag || document.getElementById('player-tag')?.textContent || '');
         }
         if (playerIconEl) {
-            const iconId = this.currentPlayer?.icon?.id;
-            const fallbackIcon = document.getElementById('player-modal-icon')?.getAttribute('src');
-            if (iconId) {
-                setAvatarImage(playerIconEl, getProfileIconUrl(iconId), { reveal: true });
-            } else if (fallbackIcon && fallbackIcon.startsWith('https://cdn.brawlify.com/')) {
-                setAvatarImage(playerIconEl, fallbackIcon, { reveal: true });
+            if (isClan) {
+                const src = this.entityIconUrl || 'styles/Icons/Logo_Clean.webp';
+                playerIconEl.onerror = null;
+                playerIconEl.src = src;
+                playerIconEl.classList.remove('hidden');
             } else {
-                playerIconEl.classList.add('hidden');
+                const iconId = this.currentPlayer?.icon?.id;
+                const fallbackIcon = document.getElementById('player-modal-icon')?.getAttribute('src');
+                if (iconId) {
+                    setAvatarImage(playerIconEl, getProfileIconUrl(iconId), { reveal: true });
+                } else if (fallbackIcon && fallbackIcon.startsWith('https://cdn.brawlify.com/')) {
+                    setAvatarImage(playerIconEl, fallbackIcon, { reveal: true });
+                } else {
+                    playerIconEl.classList.add('hidden');
+                }
             }
         }
     }
 
-    prepareContext({ player = null, tag = '', days = 7 } = {}) {
-        const tagChanged = this.service.setHistory(tag, [], { isFull: false });
+    prepareContext({ player = null, tag = '', days = 7, entityType = 'player', name = '', iconUrl = '' } = {}) {
+        const nextType = entityType === 'clan' ? 'clan' : 'player';
+        const tagChanged = this.service.setHistory(tag, [], { isFull: false, entityType: nextType });
         if (tagChanged) {
             this.selectedWeekKey = null;
             this.selectedMonthKey = null;
             this.currentReport = null;
             this.calendar.reset();
         }
+        this.entityType = nextType;
+        this.entityName = name || player?.name || '';
+        this.entityTag = tag || player?.tag || '';
+        this.entityIconUrl = iconUrl || '';
         this.currentPlayer = player;
         this.currentPeriod = daysToPeriodType(days);
     }
 
-    setContext({ player = null, tag = '', days = 7, history = [] } = {}) {
-        const tagChanged = this.service.setHistory(tag, history, { isFull: Number(days) === 9999 });
+    setContext({ player = null, tag = '', days = 7, history = [], entityType = 'player', name = '', iconUrl = '' } = {}) {
+        const nextType = entityType === 'clan' ? 'clan' : 'player';
+        const tagChanged = this.service.setHistory(tag, history, { isFull: Number(days) === 9999, entityType: nextType });
         if (tagChanged) {
             this.selectedWeekKey = null;
             this.selectedMonthKey = null;
             this.currentReport = null;
             this.calendar.reset();
         }
+        this.entityType = nextType;
+        this.entityName = name || player?.name || '';
+        this.entityTag = tag || player?.tag || '';
+        this.entityIconUrl = iconUrl || '';
         this.currentPlayer = player;
         this.currentPeriod = daysToPeriodType(days);
         this.syncDefaultSelections();
@@ -290,6 +320,7 @@ export class PlayerReportManager {
         this.syncPlayerHeader();
         this.calendar.close();
         openModalWithMotion(modal);
+        document.body.classList.add('modal-open');
         this.syncFilterButtons();
         this.renderCurrentSelection();
         this.ensureFullHistory();
@@ -302,14 +333,28 @@ export class PlayerReportManager {
         this.clearPdfError();
         this.resetClimbBar();
         this.service.abortPending();
+        const releaseBodyScroll = () => {
+            const playerModal = document.getElementById('player-modal');
+            const podiumModal = document.getElementById('podium-modal');
+            const reportModal = document.getElementById('report-modal');
+            if (
+                (!playerModal || playerModal.classList.contains('hidden'))
+                && (!podiumModal || podiumModal.classList.contains('hidden'))
+                && (!reportModal || reportModal.classList.contains('hidden'))
+            ) {
+                document.body.classList.remove('modal-open');
+            }
+        };
         if (immediate) {
             modal.classList.remove('modal-closing');
             modal.classList.add('hidden');
             ChartManager.destroy('player-detail-chart');
+            releaseBodyScroll();
             return;
         }
         closeModalWithMotion(modal, () => {
             ChartManager.destroy('player-detail-chart');
+            releaseBodyScroll();
         });
     }
 
@@ -498,18 +543,24 @@ export class PlayerReportManager {
         if (btn) btn.disabled = true;
         if (btnText) btnText.textContent = 'Generando...';
 
-        const playerName = this.currentPlayer?.name || document.getElementById('pd-player-name')?.textContent || 'Jugador';
-        const playerTag = this.currentPlayer?.tag || document.getElementById('pd-player-tag')?.textContent || '';
+        const isClan = this.entityType === 'clan';
+        const entityLabel = isClan ? 'Clan' : 'Jugador';
+        const entityName = isClan
+            ? (this.entityName || document.getElementById('pd-player-name')?.textContent || entityLabel)
+            : (this.currentPlayer?.name || document.getElementById('pd-player-name')?.textContent || entityLabel);
+        const entityTag = isClan
+            ? (this.entityTag || document.getElementById('pd-player-tag')?.textContent || '')
+            : (this.currentPlayer?.tag || document.getElementById('pd-player-tag')?.textContent || '');
         const periodLabel = this.currentReport.periodLabel;
         const barScale = this.currentReport.netGain === 0 ? 0 : 1;
 
         const pdfPlayerEl = document.getElementById('pr-pdf-player-name');
         const pdfPeriodEl = document.getElementById('pr-pdf-period');
-        if (pdfPlayerEl) pdfPlayerEl.textContent = `${playerName} ${playerTag}`.trim();
+        if (pdfPlayerEl) pdfPlayerEl.textContent = `${entityName} ${entityTag}`.trim();
         if (pdfPeriodEl) pdfPeriodEl.textContent = `Informe Detallado • Período: ${periodLabel}`;
 
         try {
-            const safeName = sanitizeFilename(playerName, 'Jugador');
+            const safeName = sanitizeFilename(entityName, entityLabel);
             let chartSnapshotUrl = ChartManager.renderSnapshot(this.currentMode, this.currentReport.daily);
             if (!chartSnapshotUrl) {
                 const instance = ChartManager.instances['player-detail-chart'];
@@ -520,7 +571,7 @@ export class PlayerReportManager {
 
             await exportElementToPdf({
                 element: card,
-                filename: `Informe_Detallado_${safeName}_${getLocalDateString()}.pdf`,
+                filename: `${isClan ? 'Informe_Detallado_Clan' : 'Informe_Detallado'}_${safeName}_${getLocalDateString()}.pdf`,
                 onclone: (clonedDoc) => {
                     const modalContent = clonedDoc.querySelector('.player-detail-modal-content');
                     if (modalContent) {
