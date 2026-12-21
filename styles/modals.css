@@ -396,6 +396,14 @@
     border-radius: 12px;
 }
 
+.sc-stat .stat-icon-svg img {
+    width: auto;
+    height: auto;
+    max-width: 34px;
+    max-height: 34px;
+    object-fit: unset;
+}
+
 .sc-stat > div:not(.stat-icon-svg) {
     display: flex;
     flex-direction: column;

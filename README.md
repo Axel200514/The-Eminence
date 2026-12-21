@@ -1,3 +1,5 @@
+![The Eminence Banner](docs/assets/banner-hero.png)
+
 # The Eminence
 
 The Eminence is an independent, responsive web tracker platform designed to monitor multi-clan statistics, member trophy progression, weekly performance rankings, and audit reports in Brawl Stars. It combines live API data with historical snapshots to deliver interactive evolution charts, detailed player profiles, and client-side report exports.
@@ -69,7 +71,7 @@ Horizontal player trophy breakdown triggered from the profile chart, featuring p
 
 | Desktop View | Mobile View |
 | :---: | :---: |
-| ![The Eminence Player Report Desktop](docs/assets/pc-player-report.jpg) | <img src="docs/assets/mobile-player-report.jpg" width="320" alt="The Eminence Player Report Mobile"> |
+| ![The Eminence Player Report Desktop](docs/assets/pc-player-report.png) | <img src="docs/assets/mobile-player-report.jpg" width="320" alt="The Eminence Player Report Mobile"> |
 
 ### 10. Individual Player PDF Export
 Client-side A4 PDF generation for any selected player period (`Semana`, `Mes`, `Todo`), rendering an offscreen high-DPI chart snapshot alongside the period balance and KPI cards across desktop and mobile devices.
@@ -77,6 +79,20 @@ Client-side A4 PDF generation for any selected player period (`Semana`, `Mes`, `
 | Desktop View | Mobile View |
 | :---: | :---: |
 | ![The Eminence Player PDF Desktop](docs/assets/pc-player-report-pdf.png) | <img src="docs/assets/mobile-player-report-pdf.jpg" width="320" alt="The Eminence Player PDF Mobile"> |
+
+### 11. Clan Trophy Evolution Report
+Dedicated horizontal clan trophy breakdown with period balance tracking (`Semana`, `Mes`, `Todo`), `Línea` / `Barras` daily-delta chart modes, dynamic period KPIs, and PDF export.
+
+| Desktop View | Mobile View |
+| :---: | :---: |
+| ![The Eminence Clan Report Desktop](docs/assets/pc-clan-report.png) | <img src="docs/assets/mobile-clan-report.jpg" width="320" alt="The Eminence Clan Report Mobile"> |
+
+### 12. Shareable Player Stat Card
+One-click high-resolution PNG card export summarizing a player's current and record trophies, prestige breakdown, Ranked tiers, Fame level, XP, estimated hours, and mode victories.
+
+| Exported Card |
+| :---: |
+| <img src="docs/assets/player-stat-card.png" width="640" alt="The Eminence Shareable Player Stat Card"> |
 
 ---
 
@@ -112,9 +128,14 @@ Client-side A4 PDF generation for any selected player period (`Semana`, `Mes`, `
 The-Eminence/
 ├── index.html                      # Main clan tracker entry point and HTML templates
 ├── legal.html                      # Terms of service and privacy notice
-├── README.md                       # Local project documentation and previews
+├── _headers                        # Cloudflare Pages security and cache headers
+├── robots.txt                      # Search engine crawler directives
+├── sitemap.xml                     # XML sitemap
+├── favicon.ico                     # Site favicon
+├── LICENSE                         # License and Supercell Fan Content Policy terms
+├── README.md                       # Project documentation and previews
 ├── docs/
-│   └── assets/                     # Local desktop and mobile preview screenshots
+│   └── assets/                     # Banners, desktop/mobile screenshots, and exported stat card
 ├── styles/                         # Design tokens, modular stylesheets, icons, and fonts
 │   ├── Fonts/                      # Local Outfit font files (.ttf)
 │   ├── Icons/                      # Ranked, Fame, Prestige, and stat icons
@@ -125,7 +146,7 @@ The-Eminence/
 │   ├── modals.css                  # Player profile, stats, brawlers, and share card styles
 │   ├── podium.css                  # Weekly podium, ghost zone, and winners overlay
 │   ├── report.css                  # Clan audit modal and print-mode styles
-│   ├── player-report.css           # Horizontal player trophy report, calendar, and PDF styles
+│   ├── player-report.css           # Horizontal player/clan trophy report, calendar, and PDF styles
 │   ├── legal.css                   # Legal notice page layout
 │   ├── utilities.css               # Reusable helper and PDF root classes
 │   └── animations.css              # GPU-composited podium and highlight animations
@@ -135,9 +156,9 @@ The-Eminence/
 │   │   ├── edge/                   # Edge utilities, CORS, and tag normalization
 │   │   └── services/               # HTTP, clan, player, and history API services
 │   ├── clan-report/                # Clan audit modal and multi-page PDF generator
-│   ├── player-report/              # Player trophy report model, service, calendar, and modal
+│   ├── player-report/              # Player/clan trophy report model, service, calendar, and modal
 │   └── shared/
-│       └── utils/                  # ChartManager, PDF export helper, script loader, and formatters
+│       └── utils/                  # ChartManager, motion, PDF export, script loader, legal, and formatters
 └── app/
     ├── app.js                      # Main application controller and UI lifecycle
     └── app.config.js               # Dynamic multi-clan and platform configuration
