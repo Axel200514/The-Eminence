@@ -1,9 +1,10 @@
 import { HistoryService } from '../../core/services/history.service.js?v=2.3.0';
 import { normalizeTag } from '../../shared/utils/formatters.js?v=2.2.0';
-import { indexDailyEntries, normalizeHistoryToDays } from '../models/player-report.model.js?v=2.4.6';
+import { indexDailyEntries, normalizeHistoryToDays } from '../models/player-report.model.js?v=2.5.2';
 
 export class PlayerReportService {
     constructor() {
+        this.entityType = 'player';
         this.currentTag = '';
         this.allDailyEntries = [];
         this.fallbackDailyEntries = [];
@@ -28,6 +29,7 @@ export class PlayerReportService {
     }
 
     reset() {
+        this.entityType = 'player';
         this.currentTag = '';
         this.allDailyEntries = [];
         this.fallbackDailyEntries = [];
@@ -53,11 +55,13 @@ export class PlayerReportService {
         this.availableMonths = indexed.availableMonths;
     }
 
-    setHistory(tag, history, { isFull = false } = {}) {
+    setHistory(tag, history, { isFull = false, entityType = 'player' } = {}) {
         const normalizedTag = normalizeTag(tag);
-        const tagChanged = normalizedTag !== this.currentTag;
+        const nextType = entityType === 'clan' ? 'clan' : 'player';
+        const tagChanged = normalizedTag !== this.currentTag || nextType !== this.entityType;
         if (tagChanged) {
             this.reset();
+            this.entityType = nextType;
             this.currentTag = normalizedTag;
         }
 
@@ -74,18 +78,19 @@ export class PlayerReportService {
             this.abortController.abort();
         }
         const requestTag = this.currentTag;
+        const requestType = this.entityType;
         const controller = new AbortController();
         this.abortController = controller;
 
         try {
-            const fullRaw = await HistoryService.getHistory('player', requestTag, 9999, { signal: controller.signal });
-            if (this.abortController !== controller || this.currentTag !== requestTag) return false;
+            const fullRaw = await HistoryService.getHistory(requestType, requestTag, 9999, { signal: controller.signal });
+            if (this.abortController !== controller || this.currentTag !== requestTag || this.entityType !== requestType) return false;
             const normalized = normalizeHistoryToDays(fullRaw);
             this.reindex(normalized, { isFull: true });
             return true;
         } catch (e) {
             if (e.name !== 'AbortError') {
-                console.error('Error loading full player history:', e);
+                console.error(`Error loading full ${requestType} history:`, e);
             }
             return false;
         } finally {

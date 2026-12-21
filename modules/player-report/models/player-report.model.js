@@ -139,7 +139,7 @@ export function normalizeHistoryToDays(historyArray) {
     const validPoints = (Array.isArray(historyArray) ? historyArray : [])
         .map((entry) => {
             const parsed = parseUtcDate(entry?.recorded_at);
-            const trophies = Number(entry?.trophies);
+            const trophies = Number(entry?.total_trophies ?? entry?.trophies);
             if (!parsed || !Number.isFinite(trophies)) return null;
             return { parsed, trophies };
         })
